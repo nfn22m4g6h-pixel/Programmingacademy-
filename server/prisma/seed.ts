@@ -3,6 +3,7 @@ import bcrypt from "bcryptjs";
 import crypto from "node:crypto";
 import { ACHIEVEMENTS, COURSES } from "./seed-data.js";
 import { EXTRA } from "./seed-data-extra.js";
+import { QUIZ_EXTRA } from "./seed-quiz-extra.js";
 
 const prisma = new PrismaClient();
 const isProd = process.env.NODE_ENV === "production";
@@ -57,6 +58,14 @@ async function main() {
       }
       await prisma.test.create({ data: { courseId: course.id, lessonId: lessonIds[1], titleRu: `Мини-тест: ${c.ru}`, titleTg: `Санҷиши хурд: ${c.tg}`, questions: c.quiz as object[], passingScore: 50, isBasic: true } });
       await prisma.test.create({ data: { courseId: course.id, titleRu: `Итоговый тест: ${c.ru}`, titleTg: `Санҷиши ниҳоӣ: ${c.tg}`, questions: c.final as object[], passingScore: 70, isFinal: true, isBasic: c.plan === "FREE" } });
+    }
+    // Extended quizzes: refresh seeded mini/final tests when the full question set is longer (admin-edited tests with more questions are left alone).
+    const qx = QUIZ_EXTRA[c.slug];
+    if (qx) {
+      for (const [title, questions] of [[`Мини-тест: ${c.ru}`, [...c.quiz, ...qx.quiz]], [`Итоговый тест: ${c.ru}`, [...c.final, ...qx.final]]] as const) {
+        const test = await prisma.test.findFirst({ where: { courseId: course.id, titleRu: title } });
+        if (test && (test.questions as unknown[]).length < questions.length) await prisma.test.update({ where: { id: test.id }, data: { questions: questions as object[] } });
+      }
     }
     // Additive curriculum: append extra lessons after the base ones and add missing tasks (safe to re-run).
     const extra = EXTRA[c.slug];

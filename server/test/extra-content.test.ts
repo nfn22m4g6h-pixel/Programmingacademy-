@@ -43,3 +43,21 @@ describe("additional curriculum", () => {
     }, 90_000);
   }
 });
+
+import { QUIZ_EXTRA } from "../prisma/seed-quiz-extra.js";
+describe("extended quizzes", () => {
+  it("gives every course >=3 mini-test and >=5 final questions, all well-formed", () => {
+    for (const c of COURSES) {
+      const x = QUIZ_EXTRA[c.slug];
+      expect(x, c.slug).toBeDefined();
+      expect(c.quiz.length + x.quiz.length, `${c.slug} quiz`).toBeGreaterThanOrEqual(3);
+      expect(c.final.length + x.final.length, `${c.slug} final`).toBeGreaterThanOrEqual(5);
+      for (const q of [...c.quiz, ...x.quiz, ...c.final, ...x.final]) {
+        expect(q.optionsRu.length, q.qRu).toBe(q.optionsTg.length);
+        expect(q.correct, q.qRu).toBeGreaterThanOrEqual(0);
+        expect(q.correct, q.qRu).toBeLessThan(q.optionsRu.length);
+        expect(new Set(q.optionsRu).size, `duplicate options: ${q.qRu}`).toBe(q.optionsRu.length);
+      }
+    }
+  });
+});

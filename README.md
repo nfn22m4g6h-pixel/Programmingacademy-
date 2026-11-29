@@ -36,7 +36,7 @@ server log instead of being sent by SMS. Production requires Twilio Verify and r
 
 ```bash
 npm test -w runner   # sandbox unit + Docker integration tests (C++, C#, TS, timeouts, no network)
-npm test -w server   # 40 tests: end-to-end API flows + every seeded task checked against a reference solution in the real runner
+npm test -w server   # 41 tests: end-to-end API flows + every seeded task checked against a reference solution in the real runner
 ```
 
 ## Features
