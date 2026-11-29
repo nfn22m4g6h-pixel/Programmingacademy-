@@ -1,4 +1,8 @@
+import { existsSync } from "node:fs";
 import { z } from "zod";
+
+// Local development convenience: load server/.env if present (real env vars always win).
+if (existsSync(".env")) process.loadEnvFile(".env");
 
 const schema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),

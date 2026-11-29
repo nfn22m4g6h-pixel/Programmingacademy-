@@ -1,0 +1,62 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-navy-950: #050E26;
+  --color-navy-900: #0B1F4B;
+  --color-navy-800: #12295E;
+  --color-navy-700: #1B3778;
+  --color-navy-600: #2A4A93;
+  --color-navy-100: #E3E9F6;
+  --color-navy-50: #F1F4FB;
+  --color-gold-600: #A8851A;
+  --color-gold-500: #C9A227;
+  --color-gold-400: #D8B64B;
+  --color-gold-300: #E7CD7E;
+  --color-gold-100: #F7EED2;
+  --color-ivory: #FBFAF6;
+  --font-sans: "Inter", ui-sans-serif, system-ui, sans-serif;
+  --font-serif: "Playfair Display", Georgia, serif;
+  --font-mono: "JetBrains Mono", ui-monospace, monospace;
+  --animate-fade-up: fade-up 0.5s ease-out both;
+  @keyframes fade-up {
+    from { opacity: 0; transform: translateY(12px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
+
+@layer base {
+  html { -webkit-tap-highlight-color: transparent; }
+  body { @apply bg-ivory text-navy-950 antialiased dark:bg-navy-950 dark:text-navy-50; }
+  h1, h2, h3 { @apply font-serif tracking-tight; }
+  ::selection { @apply bg-gold-300 text-navy-950; }
+}
+
+@utility card { @apply rounded-2xl border border-navy-100 bg-white shadow-[0_1px_2px_rgba(11,31,75,.04),0_8px_24px_-12px_rgba(11,31,75,.12)] dark:border-navy-800 dark:bg-navy-900; }
+@utility card-hover { @apply transition duration-200 hover:-translate-y-0.5 hover:shadow-[0_16px_40px_-16px_rgba(11,31,75,.28)] hover:border-gold-300 dark:hover:border-gold-600; }
+@utility btn { @apply inline-flex items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-gold-500; }
+@utility btn-primary { @apply btn bg-navy-900 text-white hover:bg-navy-800 dark:bg-gold-500 dark:text-navy-950 dark:hover:bg-gold-400; }
+@utility btn-gold { @apply btn bg-gold-500 text-navy-950 hover:bg-gold-400 shadow-[0_8px_20px_-8px_rgba(201,162,39,.6)]; }
+@utility btn-ghost { @apply btn text-navy-800 hover:bg-navy-50 dark:text-navy-100 dark:hover:bg-navy-800; }
+@utility btn-outline { @apply btn border border-navy-100 bg-white text-navy-900 hover:border-gold-500 dark:border-navy-700 dark:bg-navy-900 dark:text-navy-50; }
+@utility btn-danger { @apply btn bg-red-600 text-white hover:bg-red-700; }
+@utility input { @apply w-full rounded-xl border border-navy-100 bg-white px-3.5 py-2.5 text-sm outline-none transition placeholder:text-navy-600/50 focus:border-gold-500 focus:ring-4 focus:ring-gold-500/15 dark:border-navy-700 dark:bg-navy-950 dark:text-white; }
+@utility label { @apply mb-1.5 block text-xs font-semibold uppercase tracking-wider text-navy-700 dark:text-navy-100/70; }
+@utility badge { @apply inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold; }
+@utility muted { @apply text-navy-700/70 dark:text-navy-100/60; }
+@utility eyebrow { @apply text-xs font-bold uppercase tracking-[0.2em] text-gold-600 dark:text-gold-400; }
+@utility gold-rule { @apply h-px w-16 bg-gradient-to-r from-gold-500 to-transparent; }
+
+/* Markdown content */
+.prose-pa h2 { @apply mt-6 mb-3 text-2xl font-bold text-navy-900 dark:text-white; }
+.prose-pa h3 { @apply mt-5 mb-2 text-xl font-bold; }
+.prose-pa p { @apply my-3 leading-7; }
+.prose-pa ul { @apply my-3 list-disc pl-6; }
+.prose-pa ol { @apply my-3 list-decimal pl-6; }
+.prose-pa code { @apply rounded bg-navy-50 px-1.5 py-0.5 font-mono text-[0.85em] text-navy-800 dark:bg-navy-800 dark:text-gold-300; }
+.prose-pa pre { @apply my-4 overflow-x-auto rounded-xl bg-navy-950 p-4 text-sm text-navy-50 ring-1 ring-navy-800; }
+.prose-pa pre code { @apply bg-transparent p-0 text-navy-50; }
+.prose-pa a { @apply text-gold-600 underline underline-offset-2; }
+.prose-pa strong { @apply font-semibold text-navy-900 dark:text-white; }
+.prose-pa table { @apply my-4 w-full text-sm; }
+.prose-pa th, .prose-pa td { @apply border border-navy-100 px-2 py-1 dark:border-navy-800; }
