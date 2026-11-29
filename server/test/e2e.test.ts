@@ -99,7 +99,7 @@ describe("learning, plans and practice", () => {
     const ok = await agent.post(`/api/tests/${final.id}/submit`).send({ answers: wrong.body.correctAnswers }).expect(200);
     expect(ok.body.passed).toBe(true);
     const hist = await agent.get("/api/me/history").expect(200);
-    expect(hist.body.length).toBe(3);
+    expect(hist.body.length).toBe(c.body.lessons.length);
     const dash = await agent.get("/api/me/dashboard").expect(200);
     expect(dash.body.profile.streakCount).toBe(1);
   });

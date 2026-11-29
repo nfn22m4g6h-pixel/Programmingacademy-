@@ -2,6 +2,7 @@ import { PrismaClient } from "@prisma/client";
 import bcrypt from "bcryptjs";
 import crypto from "node:crypto";
 import { ACHIEVEMENTS, COURSES } from "./seed-data.js";
+import { EXTRA } from "./seed-data-extra.js";
 
 const prisma = new PrismaClient();
 const isProd = process.env.NODE_ENV === "production";
@@ -41,21 +42,41 @@ async function main() {
       create: { slug: c.slug, track: c.track, level: c.level, titleRu: c.ru, titleTg: c.tg, descriptionRu: c.descRu, descriptionTg: c.descTg, order: i, requiredPlan: c.plan, accentColor: c.color, teacherId },
     });
     const existing = await prisma.lesson.count({ where: { courseId: course.id } });
-    if (existing > 0) continue; // content already seeded — admins manage it from the dashboard
-    const lessonIds: string[] = [];
-    for (const [j, l] of c.lessons.entries()) {
-      const lesson = await prisma.lesson.create({
-        data: { courseId: course.id, order: j + 1, titleRu: l.ru, titleTg: l.tg, contentRu: l.bodyRu, contentTg: l.bodyTg, exampleCode: l.code ?? null, language: c.lang, isPreview: j === 0, durationMin: l.min ?? 20 },
-      });
-      lessonIds.push(lesson.id);
+    if (existing === 0) {
+      const lessonIds: string[] = [];
+      for (const [j, l] of c.lessons.entries()) {
+        const lesson = await prisma.lesson.create({
+          data: { courseId: course.id, order: j + 1, titleRu: l.ru, titleTg: l.tg, contentRu: l.bodyRu, contentTg: l.bodyTg, exampleCode: l.code ?? null, language: c.lang, isPreview: j === 0, durationMin: l.min ?? 20 },
+        });
+        lessonIds.push(lesson.id);
+      }
+      for (const [k, t] of c.tasks.entries()) {
+        await prisma.assignment.create({
+          data: { courseId: course.id, lessonId: t.final ? null : lessonIds[Math.min(k + 1, lessonIds.length - 1)], titleRu: t.ru, titleTg: t.tg, descriptionRu: t.descRu, descriptionTg: t.descTg, language: c.lang, starterCode: t.starter, testCases: t.tests.map((x) => ({ ...x, hidden: Boolean(x.hidden) })), points: t.points ?? 10, isFinalProject: Boolean(t.final), isAdvanced: Boolean(t.advanced) },
+        });
+      }
+      await prisma.test.create({ data: { courseId: course.id, lessonId: lessonIds[1], titleRu: `Мини-тест: ${c.ru}`, titleTg: `Санҷиши хурд: ${c.tg}`, questions: c.quiz as object[], passingScore: 50, isBasic: true } });
+      await prisma.test.create({ data: { courseId: course.id, titleRu: `Итоговый тест: ${c.ru}`, titleTg: `Санҷиши ниҳоӣ: ${c.tg}`, questions: c.final as object[], passingScore: 70, isFinal: true, isBasic: c.plan === "FREE" } });
     }
-    for (const [k, t] of c.tasks.entries()) {
-      await prisma.assignment.create({
-        data: { courseId: course.id, lessonId: t.final ? null : lessonIds[Math.min(k + 1, lessonIds.length - 1)], titleRu: t.ru, titleTg: t.tg, descriptionRu: t.descRu, descriptionTg: t.descTg, language: c.lang, starterCode: t.starter, testCases: t.tests.map((x) => ({ ...x, hidden: Boolean(x.hidden) })), points: t.points ?? 10, isFinalProject: Boolean(t.final), isAdvanced: Boolean(t.advanced) },
-      });
+    // Additive curriculum: append extra lessons after the base ones and add missing tasks (safe to re-run).
+    const extra = EXTRA[c.slug];
+    if (extra) {
+      for (const [j, l] of extra.lessons.entries()) {
+        const order = c.lessons.length + j + 1;
+        await prisma.lesson.upsert({
+          where: { courseId_order: { courseId: course.id, order } },
+          update: {},
+          create: { courseId: course.id, order, titleRu: l.ru, titleTg: l.tg, contentRu: l.bodyRu, contentTg: l.bodyTg, exampleCode: l.code ?? null, language: c.lang, durationMin: l.min ?? 20 },
+        });
+      }
+      for (const [k, t] of extra.tasks.entries()) {
+        if (await prisma.assignment.findFirst({ where: { courseId: course.id, titleRu: t.ru } })) continue;
+        const lesson = await prisma.lesson.findUnique({ where: { courseId_order: { courseId: course.id, order: c.lessons.length + Math.min(k + 1, extra.lessons.length) } } });
+        await prisma.assignment.create({
+          data: { courseId: course.id, lessonId: lesson?.id ?? null, titleRu: t.ru, titleTg: t.tg, descriptionRu: t.descRu, descriptionTg: t.descTg, language: c.lang, starterCode: t.starter, testCases: t.tests.map((x) => ({ ...x, hidden: Boolean(x.hidden) })), points: t.points ?? 10, isAdvanced: Boolean(t.advanced) },
+        });
+      }
     }
-    await prisma.test.create({ data: { courseId: course.id, lessonId: lessonIds[1], titleRu: `Мини-тест: ${c.ru}`, titleTg: `Санҷиши хурд: ${c.tg}`, questions: c.quiz as object[], passingScore: 50, isBasic: true } });
-    await prisma.test.create({ data: { courseId: course.id, titleRu: `Итоговый тест: ${c.ru}`, titleTg: `Санҷиши ниҳоӣ: ${c.tg}`, questions: c.final as object[], passingScore: 70, isFinal: true, isBasic: c.plan === "FREE" } });
   }
 
   // Olympiads

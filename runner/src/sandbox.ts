@@ -11,12 +11,13 @@ export type Verdict = "OK" | "WRONG_ANSWER" | "RUNTIME_ERROR" | "TIME_LIMIT";
 export interface TestResult { index: number; verdict: Verdict; stdout: string; stderr: string; exitCode: number; expected: string }
 export interface RunResult { compileError: string | null; results: TestResult[]; durationMs: number }
 
-interface LangSpec { image: string; file: string; compile: string | null; run: string }
+/** startupSec: extra wall-clock allowance for runtime start-up (VM/JIT), so cold starts never cost a correct answer. */
+interface LangSpec { image: string; file: string; compile: string | null; run: string; startupSec: number }
 export const LANGS: Record<Language, LangSpec> = {
-  cpp: { image: "gcc:13", file: "main.cpp", compile: "g++ -O2 -std=c++17 -o /tmp/a.out /src/main.cpp 2>&1", run: "/tmp/a.out" },
-  csharp: { image: "mono:latest", file: "main.cs", compile: "mcs -nologo -out:/tmp/main.exe /src/main.cs 2>&1", run: "mono /tmp/main.exe" },
-  javascript: { image: "node:22-alpine", file: "main.js", compile: null, run: "node /src/main.js" },
-  typescript: { image: "node:22-alpine", file: "main.ts", compile: null, run: "node --experimental-strip-types --no-warnings /src/main.ts" },
+  cpp: { image: "gcc:13", file: "main.cpp", compile: "g++ -O2 -std=c++17 -o /tmp/a.out /src/main.cpp 2>&1", run: "/tmp/a.out", startupSec: 0 },
+  csharp: { image: "mono:latest", file: "main.cs", compile: "mcs -nologo -out:/tmp/main.exe /src/main.cs 2>&1", run: "mono /tmp/main.exe", startupSec: 1 },
+  javascript: { image: "node:22-alpine", file: "main.js", compile: null, run: "node /src/main.js", startupSec: 1 },
+  typescript: { image: "node:22-alpine", file: "main.ts", compile: null, run: "node --experimental-strip-types --no-warnings /src/main.ts", startupSec: 1 },
 };
 
 export const MAX_CODE = 64 * 1024;
@@ -33,7 +34,7 @@ export function buildScript(spec: LangSpec, nTests: number, tlSec: number) {
   }
   for (let i = 0; i < nTests; i++) {
     lines.push(
-      `timeout -s KILL ${tlSec} ${spec.run} < /src/in_${i}.txt > /tmp/o 2> /tmp/e; RC=$?`,
+      `timeout -s KILL ${tlSec + spec.startupSec} ${spec.run} < /src/in_${i}.txt > /tmp/o 2> /tmp/e; RC=$?`,
       `echo "@@RESULT ${i} $RC"; head -c ${MAX_OUT} /tmp/o | base64; echo "@@ERR"; head -c 4000 /tmp/e | base64; echo "@@END"`,
     );
   }
@@ -97,7 +98,7 @@ export async function runInSandbox(req: RunRequest): Promise<RunResult> {
     await Promise.all(tests.map((t, i) => writeFile(path.join(dir, `in_${i}.txt`), t.input ?? "")));
     await writeFile(path.join(dir, "run.sh"), buildScript(spec, tests.length, tlSec));
     await chmod(dir, 0o755);
-    const hardTimeout = 30_000 + tests.length * tlSec * 1000;
+    const hardTimeout = 30_000 + tests.length * (tlSec + spec.startupSec) * 1000;
     const r = await sh("docker", [
       "run", "--rm", "--name", name,
       "--network", "none",
