@@ -114,6 +114,8 @@ model User {
   roleId          Int
   role            Role      @relation(fields: [roleId], references: [id])
   phoneVerifiedAt DateTime?
+  termsAcceptedAt DateTime? // consent to the public offer & personal-data processing
+  termsVersion    String?
   isActive        Boolean   @default(true)
   locale          Locale    @default(ru)
   referralCode    String    @unique

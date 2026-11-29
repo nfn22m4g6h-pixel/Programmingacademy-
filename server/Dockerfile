@@ -2,6 +2,8 @@ FROM node:22-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
 COPY server/package.json server/
+COPY runner/package.json runner/
+COPY web/package.json web/
 RUN npm ci -w server --include-workspace-root=false
 COPY server server
 RUN cd server && npx prisma generate && npx tsc -p tsconfig.json

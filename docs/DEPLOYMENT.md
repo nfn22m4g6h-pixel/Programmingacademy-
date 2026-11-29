@@ -30,3 +30,22 @@ api ──HTTPS + bearer token──▶ runner (separate VM) ──▶ Docker: o
 5. Pull sandbox images on the runner host: `docker pull gcc:13 mono:latest node:22-alpine`.
 
 The server refuses to start in production with `SMS_PROVIDER=console`, and the sandbox payment gateway is disabled.
+
+Verified: all three images build and the stack runs in production mode (migrations, admin seeding from env,
+login through nginx, code execution API → runner → sandbox container, sandbox gateway refused). Log in to
+Docker Hub on build hosts (`docker login`) to avoid anonymous pull rate limits.
+
+## SMS (Twilio Verify)
+
+1. In the Twilio console: copy the **Account SID** (`AC…`, 34 chars) and **Auth Token** from the account dashboard.
+2. Verify → Services → Create: name it "Programming Academy", code length 6. Copy its **Service SID** (`VA…`).
+3. Messaging → Settings → Geo permissions: enable **Tajikistan** (and other countries you serve).
+4. Set `SMS_PROVIDER=twilio`, `TWILIO_ACCOUNT_SID`, `TWILIO_AUTH_TOKEN`, `TWILIO_VERIFY_SERVICE_SID`.
+   Admin → Integrations shows "OK" once all three are present.
+
+## Before going live
+
+- Legal pages (`/legal/terms`, `/legal/privacy`, `/legal/consent`) are drafts: replace the `[bracketed]`
+  operator details in `web/src/pages/legal-content.ts`, have a lawyer review them, then set `LEGAL_DRAFT = false`.
+  When the texts change, bump `LEGAL_VERSION` there and `TERMS_VERSION` in `server/src/modules/auth/routes.ts`.
+- Set up daily PostgreSQL backups and uptime monitoring.

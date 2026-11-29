@@ -116,7 +116,7 @@ export function Layout() {
     <div className="flex min-h-screen flex-col">
       <header className="sticky top-0 z-30 border-b border-navy-100/80 bg-ivory/85 backdrop-blur-lg dark:border-navy-800 dark:bg-navy-950/85">
         <div className="mx-auto flex h-16 max-w-7xl items-center gap-4 px-4">
-          <Link to={me ? "/dashboard" : "/"} className="shrink-0" aria-label="Programming Academy"><span className="hidden sm:block"><Logo /></span><span className="sm:hidden"><LogoMark size={36} /></span></Link>
+          <Link to={me ? "/dashboard" : "/"} className="shrink-0" aria-label="Programming Academy"><span className="hidden sm:block xl:hidden min-[1800px]:block"><Logo /></span><span className="sm:hidden xl:block min-[1800px]:hidden"><LogoMark size={36} /></span></Link>
           <nav className="hidden items-center gap-0.5 xl:flex">{MAIN_NAV.map(([to, k]) => <NavLink key={to} to={to} className={navCls}>{t(k)}</NavLink>)}</nav>
           <div className="ml-auto hidden w-64 lg:block"><Search /></div>
           <div className="ml-auto flex items-center gap-2 lg:ml-0">
@@ -184,6 +184,8 @@ function Footer() {
             <li><Link to="/olympiads" className="hover:text-gold-400">{t("nav.olympiads")}</Link></li>
             <li><Link to="/pricing" className="hover:text-gold-400">{t("nav.pricing")}</Link></li>
             <li><Link to="/verify" className="hover:text-gold-400">{t("footer.verify")}</Link></li>
+            <li><Link to="/legal/terms" className="hover:text-gold-400">{t("legal.terms")}</Link></li>
+            <li><Link to="/legal/privacy" className="hover:text-gold-400">{t("legal.privacy")}</Link></li>
           </ul>
         </div>
       </div>

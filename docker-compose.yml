@@ -30,7 +30,7 @@ services:
 
   web:
     build: { context: ., dockerfile: web/Dockerfile }
-    ports: ["80:80"]
+    ports: ["${WEB_PORT:-80}:80"]
     depends_on: [api]
 
 volumes:

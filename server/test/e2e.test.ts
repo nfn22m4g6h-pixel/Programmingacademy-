@@ -16,7 +16,7 @@ async function registerStudent(agent: ReturnType<typeof request.agent>, p: strin
   const norm = p.replace(/\s/g, "");
   const code = devOutbox.get(norm)!;
   const v = await agent.post("/api/auth/otp/verify").send({ phone: p, purpose: "REGISTER", code }).expect(200);
-  await agent.post("/api/auth/register").send({ verifyToken: v.body.verifyToken, password: "Secret123", firstName: "Зарина", lastName: "Раҳимова", referralCode: ref }).expect(201);
+  await agent.post("/api/auth/register").send({ verifyToken: v.body.verifyToken, password: "Secret123", firstName: "Зарина", lastName: "Раҳимова", referralCode: ref, acceptTerms: true }).expect(201);
 }
 
 describe("authentication", () => {
@@ -29,7 +29,7 @@ describe("authentication", () => {
     await agent.post("/api/auth/otp/request").send({ phone: "+992901112233", purpose: "REGISTER" }).expect(200);
     const bad = await agent.post("/api/auth/otp/verify").send({ phone: "+992901112233", purpose: "REGISTER", code: "000000" === devOutbox.get("+992901112233") ? "111111" : "000000" });
     expect(bad.body.error.code).toBe("OTP_INVALID");
-    const r = await agent.post("/api/auth/register").send({ verifyToken: "forged-token-123456", password: "Secret123", firstName: "A", lastName: "B" });
+    const r = await agent.post("/api/auth/register").send({ verifyToken: "forged-token-123456", password: "Secret123", firstName: "A", lastName: "B", acceptTerms: true });
     expect(r.body.error.code).toBe("VERIFICATION_REQUIRED");
   });
   it("registers with +992 phone via OTP and creates a session", async () => {
@@ -38,6 +38,16 @@ describe("authentication", () => {
     expect(me.body.phone).toBe(e164);
     expect(me.body.role).toBe("STUDENT");
     expect(me.body.plan.key).toBe("FREE");
+  });
+  it("requires accepting the terms and records consent", async () => {
+    const a = request.agent(app);
+    await a.post("/api/auth/otp/request").send({ phone: "+992905556677", purpose: "REGISTER" }).expect(200);
+    const v = await a.post("/api/auth/otp/verify").send({ phone: "+992905556677", purpose: "REGISTER", code: devOutbox.get("+992905556677") }).expect(200);
+    const no = await a.post("/api/auth/register").send({ verifyToken: v.body.verifyToken, password: "Secret123", firstName: "A", lastName: "B" });
+    expect(no.status).toBe(400);
+    const u = await prisma.user.findUnique({ where: { phone: e164 } });
+    expect(u?.termsAcceptedAt).toBeTruthy();
+    expect(u?.termsVersion).toBe("2026-11-29");
   });
   it("supports international numbers", async () => {
     await registerStudent(request.agent(app), "+79161234567");

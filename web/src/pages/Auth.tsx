@@ -114,13 +114,14 @@ export function Register() {
   const [params] = useSearchParams();
   const [token, setToken] = useState<string | null>(null);
   const [f, setF] = useState({ firstName: "", lastName: "", password: "", referralCode: params.get("ref") ?? "" });
+  const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>(null);
   const submit = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true); setErr(null);
     try {
-      await api.post("/auth/register", { verifyToken: token, ...f, referralCode: f.referralCode || undefined, locale });
+      await api.post("/auth/register", { verifyToken: token, ...f, referralCode: f.referralCode || undefined, locale, acceptTerms: accepted });
       await refresh();
       nav("/dashboard");
     } catch (x) { setErr(x); } finally { setBusy(false); }
@@ -136,8 +137,12 @@ export function Register() {
           </div>
           <div><label className="label">{t("auth.password")}</label><input className="input" type="password" minLength={8} value={f.password} onChange={(e) => setF({ ...f, password: e.target.value })} required autoComplete="new-password" /><p className="mt-1 text-xs muted">{t("auth.passwordHint")}</p></div>
           <div><label className="label">{t("auth.referral")}</label><input className="input uppercase" value={f.referralCode} onChange={(e) => setF({ ...f, referralCode: e.target.value })} /></div>
+          <label className="flex items-start gap-2.5 text-xs leading-5 muted">
+            <input type="checkbox" className="mt-0.5 size-4 shrink-0 accent-[#C9A227]" checked={accepted} onChange={(e) => setAccepted(e.target.checked)} required />
+            <span>{t("legal.accept")} (<Link to="/legal/terms" target="_blank" className="font-semibold text-gold-600 underline">{t("legal.terms")}</Link>, <Link to="/legal/privacy" target="_blank" className="font-semibold text-gold-600 underline">{t("legal.privacy")}</Link>, <Link to="/legal/consent" target="_blank" className="font-semibold text-gold-600 underline">{t("legal.consent")}</Link>)</span>
+          </label>
           <ErrorBox error={err} />
-          <button className="btn-gold w-full py-3" disabled={busy}>{busy ? <Spinner /> : t("auth.registerTitle")}</button>
+          <button className="btn-gold w-full py-3" disabled={busy || !accepted}>{busy ? <Spinner /> : t("auth.registerTitle")}</button>
         </form>
       )}
     </AuthShell>

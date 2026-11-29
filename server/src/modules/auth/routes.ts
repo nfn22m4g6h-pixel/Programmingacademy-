@@ -17,6 +17,8 @@ export const authRouter = Router();
 const OTP_TTL_MS = 10 * 60_000;
 const VERIFY_TOKEN_TTL_MS = 15 * 60_000;
 const MAX_ATTEMPTS = 5;
+/** Must match LEGAL_VERSION in web/src/pages/legal-content.ts; bump both when the legal texts change. */
+export const TERMS_VERSION = "2026-11-29";
 
 const phoneField = z.string().min(5).max(20).transform((v, ctx) => {
   const p = normalizePhone(v);
@@ -85,6 +87,7 @@ authRouter.post("/register", authLimiter, async (req, res) => {
       lastName: z.string().trim().min(1).max(60),
       locale: z.enum(["ru", "tg"]).default("ru"),
       referralCode: z.string().trim().max(20).optional(),
+      acceptTerms: z.literal(true, { message: "TERMS_REQUIRED" }),
     }),
     req.body,
   );
@@ -99,6 +102,8 @@ authRouter.post("/register", authLimiter, async (req, res) => {
         passwordHash: await bcrypt.hash(body.password, 12),
         roleId: studentRole.id,
         phoneVerifiedAt: new Date(),
+        termsAcceptedAt: new Date(),
+        termsVersion: TERMS_VERSION,
         locale: body.locale,
         referralCode: humanCode(8),
         referredById: referrer?.id,

@@ -3,13 +3,15 @@
 FROM node:22-alpine AS build
 WORKDIR /app
 COPY package.json package-lock.json ./
+COPY server/package.json server/
 COPY runner/package.json runner/
+COPY web/package.json web/
 RUN npm ci -w runner --include-workspace-root=false
 COPY runner runner
 RUN cd runner && npx tsc -p tsconfig.json
 
 FROM node:22-alpine
-RUN apk add --no-cache docker-cli
+COPY --from=docker:27-cli /usr/local/bin/docker /usr/local/bin/docker
 WORKDIR /app
 ENV NODE_ENV=production
 COPY --from=build /app/node_modules node_modules

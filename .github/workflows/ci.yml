@@ -1,0 +1,51 @@
+name: CI
+
+on:
+  push:
+    branches: [main, "claude/**"]
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-retries 10
+    env:
+      RUNNER_TOKEN: dev-runner-token
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Pull sandbox images
+        run: docker pull -q gcc:13 && docker pull -q mono:latest && docker pull -q node:22-alpine
+      - name: Prepare test database
+        run: psql -h localhost -U postgres -c "CREATE DATABASE pa_academy_test"
+      - run: npx prisma generate
+        working-directory: server
+      - name: Type-check
+        run: npm run typecheck
+      - name: Build web
+        run: npm run build -w web
+      - name: Runner tests (Docker sandbox)
+        run: npm test -w runner
+      - name: Start runner
+        run: |
+          nohup npx tsx src/index.ts > /tmp/runner.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf localhost:4100/health && break; sleep 1; done
+        working-directory: runner
+      - name: Server tests (API end-to-end + content)
+        run: npm test -w server
+      - name: Runner log on failure
+        if: failure()
+        run: cat /tmp/runner.log || true

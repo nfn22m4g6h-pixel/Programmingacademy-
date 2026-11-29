@@ -36,7 +36,7 @@ server log instead of being sent by SMS. Production requires Twilio Verify and r
 
 ```bash
 npm test -w runner   # sandbox unit + Docker integration tests (C++, C#, TS, timeouts, no network)
-npm test -w server   # 41 tests: end-to-end API flows + every seeded task checked against a reference solution in the real runner
+npm test -w server   # 42 tests: end-to-end API flows + every seeded task checked against a reference solution in the real runner
 ```
 
 ## Features
@@ -75,4 +75,9 @@ npm test -w server   # 41 tests: end-to-end API flows + every seeded task checke
 | Website hosting | Self-hosted publishing working; custom domains not implemented. |
 | Lesson videos | Video player supports YouTube and direct files; seed lessons have no video URL — add via Admin → Lessons. |
 
-Deployment: see `docs/DEPLOYMENT.md` and `docker-compose.yml`.
+Legal: draft public offer, privacy policy and personal-data consent at `/legal/*` (RU/TG); registration
+requires consent and stores its time and version. The drafts must be completed and reviewed by a lawyer.
+
+CI: `.github/workflows/ci.yml` runs type checks, the web build, the Docker sandbox tests and the full server suite.
+
+Deployment: see `docs/DEPLOYMENT.md` and `docker-compose.yml` (images built and the stack verified in production mode).

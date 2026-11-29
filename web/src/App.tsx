@@ -20,6 +20,7 @@ const StudioEditor = lazy(() => import("./pages/Studio").then((m) => ({ default:
 const LessonPage = lazy(() => import("./pages/Lesson"));
 const OlympiadList = lazy(() => import("./pages/Olympiads").then((m) => ({ default: m.OlympiadList })));
 const OlympiadDetail = lazy(() => import("./pages/Olympiads").then((m) => ({ default: m.OlympiadDetail })));
+const Legal = lazy(() => import("./pages/Legal"));
 const Assistant = lazy(() => import("./pages/Assistant"));
 const Teacher = lazy(() => import("./pages/Teacher"));
 const Admin = lazy(() => import("./pages/admin/Admin"));
@@ -51,6 +52,7 @@ export default function App() {
                 <Route path="verify" element={<Verify />} />
                 <Route path="verify/:code" element={<Verify />} />
                 <Route path="u/:slug" element={<Portfolio />} />
+                <Route path="legal/:doc" element={<Legal />} />
 
                 <Route path="dashboard" element={<P><Dashboard /></P>} />
                 <Route path="lessons/:id" element={<P><LessonPage /></P>} />
