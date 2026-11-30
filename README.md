@@ -29,14 +29,15 @@ npm run dev -w web                                     # http://localhost:5173
 Dev logins created by the seed (development only): admin `+992 90 000 00 01` / `Admin12345`,
 teacher `+992 90 000 00 02` / `Teacher12345`. Promo code `WELCOME20`.
 
-With `SMS_PROVIDER=console` (development only) the OTP is a real one-time code but it is written to the
-server log instead of being sent by SMS. Production requires Twilio Verify and refuses to start otherwise.
+With `SMS_PROVIDER=console` / `EMAIL_PROVIDER=console` (development only) the OTP is a real one-time code but it
+is written to the server log instead of being sent. Codes can go by SMS (Twilio Verify) or email (SMTP or Brevo);
+production refuses to start unless at least one real channel is configured.
 
 ## Tests
 
 ```bash
 npm test -w runner   # sandbox unit + Docker integration tests (C++, C#, TS, timeouts, no network)
-npm test -w server   # 42 tests: end-to-end API flows + every seeded task checked against a reference solution in the real runner
+npm test -w server   # 43 tests: end-to-end API flows + every seeded task checked against a reference solution in the real runner
 ```
 
 ## Features

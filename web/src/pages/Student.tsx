@@ -91,7 +91,7 @@ export function Dashboard() {
 export function ProfilePage() {
   const { t, setLocale, locale } = useI18n();
   const { refresh, me } = useAuth();
-  const prof = useAsync(() => api.get<{ phone: string; referralCode: string; profile: Profile }>("/me/profile"));
+  const prof = useAsync(() => api.get<{ phone: string; email: string | null; referralCode: string; profile: Profile }>("/me/profile"));
   const refs = useAsync(() => api.get<{ code: string; referrals: { name: string; joinedAt: string; rewardGranted: boolean }[] }>("/me/referrals"));
   const analytics = useAsync(() => (me?.plan.advancedAnalytics ? api.get<{ submissionsByStatus: { status: string; _count: number }[]; acceptedByLanguage: { language: string; _count: number }[]; avgTestScore: number; testsTaken: number }>("/me/analytics") : Promise.resolve(null)), [me?.plan.key]);
   const [f, setF] = useState<Partial<Profile> | null>(null);
@@ -109,7 +109,7 @@ export function ProfilePage() {
   return (
     <Container className="max-w-5xl">
       {toastNode}
-      <PageHeader title={t("profile.title")} subtitle={prof.data.phone} />
+      <PageHeader title={t("profile.title")} subtitle={[prof.data.phone, prof.data.email].filter(Boolean).join(" · ")} />
       <div className="grid gap-6 md:grid-cols-[1fr_340px]">
         <form onSubmit={save} className="card space-y-4 p-6">
           <div className="grid gap-4 sm:grid-cols-2">

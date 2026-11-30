@@ -23,9 +23,10 @@ function AuthShell({ title, children, footer }: { title: string; children: React
   );
 }
 
-function useSmsStatus() {
-  const [s, setS] = useState<{ provider: string; configured: boolean; developmentOnly: boolean } | null>(null);
-  useEffect(() => { api.get<typeof s>("/auth/sms-status").then(setS).catch(() => undefined); }, []);
+type ChannelStatus = { provider: string; configured: boolean; developmentOnly: boolean };
+function useOtpChannels() {
+  const [s, setS] = useState<{ sms: ChannelStatus; email: ChannelStatus } | null>(null);
+  useEffect(() => { api.get<{ sms: ChannelStatus; email: ChannelStatus }>("/auth/otp-channels").then(setS).catch(() => undefined); }, []);
   return s;
 }
 
@@ -40,41 +41,64 @@ function PhoneInput({ value, onChange }: { value: string; onChange: (v: string) 
   );
 }
 
-/** Step 1+2 shared by registration and password reset: request SMS, verify code → verifyToken. */
+/** Step 1+2 shared by registration and password reset: request a code (SMS or email), verify it → verifyToken. */
 function OtpFlow({ purpose, onVerified }: { purpose: "REGISTER" | "RESET_PASSWORD"; onVerified: (token: string, phone: string) => void }) {
   const { t } = useI18n();
-  const sms = useSmsStatus();
+  const ch = useOtpChannels();
+  const [channel, setChannel] = useState<"sms" | "email">("email");
   const [phone, setPhone] = useState("+992 ");
+  const [email, setEmail] = useState("");
   const [code, setCode] = useState("");
   const [sent, setSent] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>(null);
   const [cooldown, setCooldown] = useState(0);
   useEffect(() => { if (cooldown <= 0) return; const h = setTimeout(() => setCooldown(cooldown - 1), 1000); return () => clearTimeout(h); }, [cooldown]);
+  // Prefer email when it works; fall back to SMS when only SMS is configured.
+  useEffect(() => { if (ch && !ch.email.configured && ch.sms.configured) setChannel("sms"); }, [ch]);
+  const available = ch ? (["email", "sms"] as const).filter((c) => ch[c].configured) : [];
+  const status = ch?.[channel];
 
   const send = async (e?: FormEvent) => {
     e?.preventDefault();
     setBusy(true); setErr(null);
-    try { await api.post("/auth/otp/request", { phone, purpose }); setSent(true); setCooldown(60); } catch (x) { setErr(x); } finally { setBusy(false); }
+    try { await api.post("/auth/otp/request", { phone, purpose, channel, email: channel === "email" && purpose === "REGISTER" ? email : undefined }); setSent(true); setCooldown(60); } catch (x) { setErr(x); } finally { setBusy(false); }
   };
   const verify = async (e: FormEvent) => {
     e.preventDefault();
     setBusy(true); setErr(null);
     try { const r = await api.post<{ verifyToken: string }>("/auth/otp/verify", { phone, purpose, code }); onVerified(r.verifyToken, phone); } catch (x) { setErr(x); } finally { setBusy(false); }
   };
+  if (ch && available.length === 0) return <Notice tone="warn">{t("auth.noChannel")}</Notice>;
   return (
     <div className="space-y-4">
-      {sms?.developmentOnly && <Notice tone="warn">{t("auth.devSms")}</Notice>}
-      {sms && !sms.configured && !sms.developmentOnly && <Notice tone="warn">{t("auth.smsUnavailable")}</Notice>}
+      {available.length > 1 && !sent && (
+        <div className="grid grid-cols-2 gap-1 rounded-xl bg-navy-50 p-1 text-sm font-semibold dark:bg-navy-800" role="tablist">
+          {available.map((c) => (
+            <button key={c} type="button" role="tab" aria-selected={channel === c} onClick={() => setChannel(c)} className={`rounded-lg py-2 transition ${channel === c ? "bg-white shadow-sm dark:bg-navy-950" : "muted"}`}>
+              {c === "email" ? `✉ ${t("auth.viaEmail")}` : `📱 ${t("auth.viaSms")}`}
+            </button>
+          ))}
+        </div>
+      )}
+      {status?.developmentOnly && <Notice tone="warn">{channel === "email" ? t("auth.devEmail") : t("auth.devSms")}</Notice>}
       {!sent ? (
         <form onSubmit={send} className="space-y-4">
           <PhoneInput value={phone} onChange={setPhone} />
+          {channel === "email" && purpose === "REGISTER" && (
+            <div>
+              <label className="label" htmlFor="email">{t("auth.email")}</label>
+              <input id="email" className="input text-base" type="email" inputMode="email" autoComplete="email" placeholder="name@example.com" value={email} onChange={(e) => setEmail(e.target.value)} required />
+              <p className="mt-1 text-xs muted">{t("auth.emailHint")}</p>
+            </div>
+          )}
+          {channel === "email" && purpose === "RESET_PASSWORD" && <p className="text-xs muted">{t("auth.resetEmailHint")}</p>}
           <ErrorBox error={err} />
-          <button className="btn-primary w-full py-3" disabled={busy}>{busy ? <Spinner /> : t("auth.sendCode")}</button>
+          <button className="btn-primary w-full py-3" disabled={busy}>{busy ? <Spinner /> : channel === "email" ? t("auth.viaEmail") : t("auth.sendCode")}</button>
         </form>
       ) : (
         <form onSubmit={verify} className="space-y-4">
-          <p className="text-sm muted">{t("auth.codeSent")} <b className="text-navy-900 dark:text-white">{phone}</b></p>
+          <p className="text-sm muted">{channel === "email" ? t("auth.codeSentEmail") : t("auth.codeSent")} <b className="text-navy-900 dark:text-white">{channel === "email" && purpose === "REGISTER" ? email : phone}</b></p>
           <div>
             <label className="label" htmlFor="code">{t("auth.code")}</label>
             <input id="code" className="input text-center font-mono text-2xl tracking-[0.5em]" inputMode="numeric" autoComplete="one-time-code" maxLength={8} value={code} onChange={(e) => setCode(e.target.value.replace(/\D/g, ""))} required autoFocus />
@@ -82,7 +106,7 @@ function OtpFlow({ purpose, onVerified }: { purpose: "REGISTER" | "RESET_PASSWOR
           <ErrorBox error={err} />
           <button className="btn-primary w-full py-3" disabled={busy || code.length < 4}>{busy ? <Spinner /> : t("auth.verify")}</button>
           <div className="flex justify-between text-sm">
-            <button type="button" className="muted hover:underline" onClick={() => { setSent(false); setCode(""); }}>← {t("auth.phone")}</button>
+            <button type="button" className="muted hover:underline" onClick={() => { setSent(false); setCode(""); }}>← {t("common.back")}</button>
             <button type="button" className="font-semibold text-gold-600 disabled:opacity-40" disabled={cooldown > 0 || busy} onClick={() => send()}>{t("auth.resend")}{cooldown > 0 ? ` (${cooldown})` : ""}</button>
           </div>
         </form>

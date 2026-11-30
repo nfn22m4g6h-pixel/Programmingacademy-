@@ -114,6 +114,8 @@ model User {
   roleId          Int
   role            Role      @relation(fields: [roleId], references: [id])
   phoneVerifiedAt DateTime?
+  email           String?   @unique
+  emailVerifiedAt DateTime?
   termsAcceptedAt DateTime? // consent to the public offer & personal-data processing
   termsVersion    String?
   isActive        Boolean   @default(true)
@@ -176,6 +178,8 @@ model OtpChallenge {
   phone       String
   purpose     OtpPurpose
   provider    String
+  channel     String     @default("sms") // sms | email
+  email       String? // code target when channel = email
   codeHash    String? // only for providers where we generate the code ourselves
   attempts    Int        @default(0)
   expiresAt   DateTime

@@ -9,6 +9,7 @@ import { confirmPayment, grantSubscription, refundPayment, MONTH_DAYS } from "..
 import { providerStatuses } from "../payments/providers.js";
 import { finalizeOlympiad } from "../olympiad/routes.js";
 import { smsStatus } from "../auth/sms.js";
+import { emailStatus } from "../auth/email.js";
 import { aiStatus } from "../../lib/ai.js";
 import { runnerHealth } from "../../lib/runner.js";
 
@@ -132,7 +133,7 @@ adminRouter.get("/analytics", async (_req, res) => {
 });
 
 adminRouter.get("/system", async (_req, res) => {
-  res.json({ sms: smsStatus(), ai: aiStatus(), runner: await runnerHealth(), payments: providerStatuses() });
+  res.json({ sms: smsStatus(), email: emailStatus(), ai: aiStatus(), runner: await runnerHealth(), payments: providerStatuses() });
 });
 
 // ---------- users (students / teachers) ----------

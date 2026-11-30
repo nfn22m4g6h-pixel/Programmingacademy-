@@ -15,6 +15,15 @@ const schema = z.object({
   TWILIO_ACCOUNT_SID: z.string().optional().default(""),
   TWILIO_AUTH_TOKEN: z.string().optional().default(""),
   TWILIO_VERIFY_SERVICE_SID: z.string().optional().default(""),
+  // Email one-time codes: smtp (any mailbox: Gmail app password, Mail.ru, Yandex…), brevo (HTTPS API) or console (dev only)
+  EMAIL_PROVIDER: z.enum(["smtp", "brevo", "console"]).default("console"),
+  EMAIL_FROM: z.string().optional().default(""),
+  EMAIL_FROM_NAME: z.string().default("Programming Academy"),
+  SMTP_HOST: z.string().optional().default(""),
+  SMTP_PORT: z.coerce.number().default(587),
+  SMTP_USER: z.string().optional().default(""),
+  SMTP_PASS: z.string().optional().default(""),
+  BREVO_API_KEY: z.string().optional().default(""),
   ANTHROPIC_API_KEY: z.string().optional().default(""),
   AI_MODEL: z.string().default("claude-opus-5-5"),
   RUNNER_URL: z.string().default("http://localhost:4100"),
@@ -41,8 +50,9 @@ export const config = parsed.data;
 export const isProd = config.NODE_ENV === "production";
 
 // Safety rails: development-only transports can never run in production.
-if (isProd && config.SMS_PROVIDER === "console") {
-  console.error("SMS_PROVIDER=console is development-only. Configure Twilio Verify for production.");
+// Production needs at least one real verification channel (SMS or email); console transports stay disabled there.
+if (isProd && config.SMS_PROVIDER === "console" && config.EMAIL_PROVIDER === "console") {
+  console.error("No real verification channel: configure Twilio Verify (SMS_PROVIDER=twilio) or email (EMAIL_PROVIDER=smtp|brevo).");
   process.exit(1);
 }
 export const paymentSandboxEnabled = !isProd && config.PAYMENT_SANDBOX_ENABLED;

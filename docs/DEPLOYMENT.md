@@ -35,6 +35,22 @@ Verified: all three images build and the stack runs in production mode (migratio
 login through nginx, code execution API → runner → sandbox container, sandbox gateway refused). Log in to
 Docker Hub on build hosts (`docker login`) to avoid anonymous pull rate limits.
 
+## Email codes (alternative to SMS)
+
+Registration and password reset can send the one-time code by email instead of SMS. Production needs at least
+one real channel (SMS or email). Options:
+
+* **Gmail SMTP** — enable 2-step verification on the Google account, create an *app password*
+  (Google Account → Security → App passwords), then set `EMAIL_PROVIDER=smtp`, `SMTP_HOST=smtp.gmail.com`,
+  `SMTP_PORT=465`, `SMTP_USER=<gmail address>`, `SMTP_PASS=<app password>`, `EMAIL_FROM=<same gmail address>`.
+  Gmail limits daily sending; fine for a start.
+* **Brevo** (free tier, transactional API) — create an API key, verify a sender address, then set
+  `EMAIL_PROVIDER=brevo`, `BREVO_API_KEY`, `EMAIL_FROM=<verified sender>`.
+* Any other SMTP mailbox (Mail.ru, Yandex, a company mail server) works the same way as Gmail.
+
+Admin → Integrations and `GET /api/auth/otp-channels` show which channels are configured; the registration
+form offers only working channels. Only the channel that received the code is marked verified on the user.
+
 ## SMS (Twilio Verify)
 
 1. In the Twilio console: copy the **Account SID** (`AC…`, 34 chars) and **Auth Token** from the account dashboard.

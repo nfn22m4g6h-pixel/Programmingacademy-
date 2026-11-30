@@ -9,7 +9,7 @@ export interface Profile {
   dailyGoalMinutes: number; weeklyGoalLessons: number; streakCount: number; longestStreak: number; avatarColor: string;
 }
 export interface Me {
-  id: string; phone: string; role: "STUDENT" | "TEACHER" | "ADMIN"; locale: Locale; referralCode: string; profile: Profile; plan: Plan; unreadNotifications: number;
+  id: string; phone: string; email: string | null; role: "STUDENT" | "TEACHER" | "ADMIN"; locale: Locale; referralCode: string; profile: Profile; plan: Plan; unreadNotifications: number;
 }
 export interface Course {
   id: string; slug: string; track: "CPP" | "CSHARP" | "WEB"; level: string; titleRu: string; titleTg: string; descriptionRu: string; descriptionTg: string;

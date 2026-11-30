@@ -3,6 +3,7 @@ import request from "supertest";
 import crypto from "node:crypto";
 import { createApp } from "../src/app.js";
 import { devOutbox } from "../src/modules/auth/sms.js";
+import { devEmailOutbox } from "../src/modules/auth/email.js";
 import { prisma } from "../src/lib/db.js";
 import { runnerHealth } from "../src/lib/runner.js";
 
@@ -48,6 +49,38 @@ describe("authentication", () => {
     const u = await prisma.user.findUnique({ where: { phone: e164 } });
     expect(u?.termsAcceptedAt).toBeTruthy();
     expect(u?.termsVersion).toBe("2026-11-29");
+  });
+  it("registers with a code sent by email and resets the password by email", async () => {
+    const a = request.agent(app);
+    const ch = await a.get("/api/auth/otp-channels").expect(200);
+    expect(ch.body.email.configured).toBe(true);
+    await a.post("/api/auth/otp/request").send({ phone: "+992907778899", purpose: "REGISTER", channel: "email", email: "Student@Example.com" }).expect(200);
+    const code = devEmailOutbox.get("student@example.com")!;
+    expect(code).toMatch(/^\d{6}$/);
+    expect(devOutbox.get("+992907778899")).toBeUndefined(); // nothing went to SMS
+    const v = await a.post("/api/auth/otp/verify").send({ phone: "+992907778899", purpose: "REGISTER", code }).expect(200);
+    await a.post("/api/auth/register").send({ verifyToken: v.body.verifyToken, password: "Secret123", firstName: "Email", lastName: "User", acceptTerms: true }).expect(201);
+    const me = await a.get("/api/auth/me").expect(200);
+    expect(me.body.email).toBe("student@example.com");
+    const u = await prisma.user.findUniqueOrThrow({ where: { phone: "+992907778899" } });
+    expect(u.emailVerifiedAt).toBeTruthy();
+    expect(u.phoneVerifiedAt).toBeNull(); // only the channel that received the code is verified
+    // the same email cannot be reused
+    const dup = await request(app).post("/api/auth/otp/request").send({ phone: "+992907770000", purpose: "REGISTER", channel: "email", email: "student@example.com" });
+    expect(dup.status).toBe(409);
+    expect(dup.body.error.code).toBe("EMAIL_TAKEN");
+    // email channel requires an email for registration
+    const noEmail = await request(app).post("/api/auth/otp/request").send({ phone: "+992907771111", purpose: "REGISTER", channel: "email" });
+    expect(noEmail.body.error.code).toBe("EMAIL_REQUIRED");
+    // password reset: the code goes to the email on file
+    devEmailOutbox.delete("student@example.com");
+    await request(app).post("/api/auth/otp/request").send({ phone: "+992907778899", purpose: "RESET_PASSWORD", channel: "email" }).expect(200);
+    const rc = devEmailOutbox.get("student@example.com")!;
+    const wrong = await request(app).post("/api/auth/otp/verify").send({ phone: "+992907778899", purpose: "RESET_PASSWORD", code: rc === "123456" ? "654321" : "123456" });
+    expect(wrong.body.error.code).toBe("OTP_INVALID");
+    const rv = await request(app).post("/api/auth/otp/verify").send({ phone: "+992907778899", purpose: "RESET_PASSWORD", code: rc }).expect(200);
+    await request(app).post("/api/auth/password/reset").send({ verifyToken: rv.body.verifyToken, password: "Changed456" }).expect(200);
+    await request(app).post("/api/auth/login").send({ phone: "+992907778899", password: "Changed456" }).expect(200);
   });
   it("supports international numbers", async () => {
     await registerStudent(request.agent(app), "+79161234567");

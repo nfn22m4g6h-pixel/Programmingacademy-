@@ -1,6 +1,6 @@
 import express from "express";
 import crypto from "node:crypto";
-import { dockerAvailable, LANGS, MAX_CODE, MAX_TESTS, runInSandbox, type Language } from "./sandbox.js";
+import { dockerAvailable, LANGS, MAX_CODE, MAX_TESTS, runInSandbox, warmUp, type Language } from "./sandbox.js";
 
 const PORT = Number(process.env.RUNNER_PORT ?? 4100);
 const TOKEN = process.env.RUNNER_TOKEN ?? "";
@@ -15,9 +15,10 @@ app.disable("x-powered-by");
 app.use(express.json({ limit: "512kb" }));
 
 let active = 0;
+let warm = false;
 
 app.get("/health", async (_req, res) => {
-  res.json({ ok: true, docker: await dockerAvailable(), languages: Object.keys(LANGS), active });
+  res.json({ ok: true, docker: await dockerAvailable(), warm, languages: Object.keys(LANGS), active });
 });
 
 app.use((req, res, next) => {
@@ -51,4 +52,7 @@ app.post("/run", async (req, res) => {
   }
 });
 
-app.listen(PORT, () => console.log(`PA runner listening on :${PORT}`));
+app.listen(PORT, () => {
+  console.log(`PA runner listening on :${PORT}`);
+  warmUp().finally(() => { warm = true; });
+});

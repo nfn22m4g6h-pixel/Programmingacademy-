@@ -15,9 +15,9 @@ export interface RunResult { compileError: string | null; results: TestResult[];
 interface LangSpec { image: string; file: string; compile: string | null; run: string; startupSec: number }
 export const LANGS: Record<Language, LangSpec> = {
   cpp: { image: "gcc:13", file: "main.cpp", compile: "g++ -O2 -std=c++17 -o /tmp/a.out /src/main.cpp 2>&1", run: "/tmp/a.out", startupSec: 0 },
-  csharp: { image: "mono:latest", file: "main.cs", compile: "mcs -nologo -out:/tmp/main.exe /src/main.cs 2>&1", run: "mono /tmp/main.exe", startupSec: 1 },
-  javascript: { image: "node:22-alpine", file: "main.js", compile: null, run: "node /src/main.js", startupSec: 1 },
-  typescript: { image: "node:22-alpine", file: "main.ts", compile: null, run: "node --experimental-strip-types --no-warnings /src/main.ts", startupSec: 1 },
+  csharp: { image: "mono:latest", file: "main.cs", compile: "mcs -nologo -out:/tmp/main.exe /src/main.cs 2>&1", run: "mono /tmp/main.exe", startupSec: 2 },
+  javascript: { image: "node:22-alpine", file: "main.js", compile: null, run: "node /src/main.js", startupSec: 2 },
+  typescript: { image: "node:22-alpine", file: "main.ts", compile: null, run: "node --experimental-strip-types --no-warnings /src/main.ts", startupSec: 2 },
 };
 
 export const MAX_CODE = 64 * 1024;
@@ -118,5 +118,25 @@ export async function runInSandbox(req: RunRequest): Promise<RunResult> {
     return { ...parseOutput(r.stdout, tests), durationMs: Date.now() - started };
   } finally {
     await rm(dir, { recursive: true, force: true });
+  }
+}
+
+const WARMUP: Record<Language, string> = {
+  cpp: "int main(){return 0;}",
+  csharp: "class P{static void Main(){}}",
+  javascript: "0",
+  typescript: "const x: number = 0;",
+};
+
+/** Runs one trivial program per language so images and runtimes are warm before the first student submission. */
+export async function warmUp(log: (m: string) => void = console.log) {
+  for (const lang of Object.keys(LANGS) as Language[]) {
+    const t = Date.now();
+    try {
+      await runInSandbox({ language: lang, code: WARMUP[lang], tests: [{ input: "", expected: "" }], timeLimitMs: 10_000 });
+      log(`warm-up ${lang}: ${Date.now() - t} ms`);
+    } catch (e) {
+      log(`warm-up ${lang} failed: ${(e as Error).message}`);
+    }
   }
 }

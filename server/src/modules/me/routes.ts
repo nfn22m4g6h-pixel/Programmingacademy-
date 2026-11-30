@@ -50,7 +50,7 @@ meRouter.get("/dashboard", async (req, res) => {
 
 meRouter.get("/profile", async (req, res) => {
   const user = await prisma.user.findUniqueOrThrow({ where: { id: req.user!.id }, include: { profile: true } });
-  res.json({ phone: user.phone, locale: user.locale, referralCode: user.referralCode, profile: user.profile });
+  res.json({ phone: user.phone, email: user.email, locale: user.locale, referralCode: user.referralCode, profile: user.profile });
 });
 
 meRouter.put("/profile", async (req, res) => {

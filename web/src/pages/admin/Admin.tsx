@@ -230,7 +230,7 @@ function SimpleList({ path, cols, actions }: { path: string; cols: [string, (r: 
 }
 
 function System() {
-  const { data, loading } = useAsync(() => api.get<{ sms: { provider: string; configured: boolean; developmentOnly: boolean }; ai: { configured: boolean; model: string }; runner: { ok: boolean; docker: boolean }; payments: { key: string; name: string; state: string; note: string }[] }>("/admin/system"));
+  const { data, loading } = useAsync(() => api.get<{ sms: { provider: string; configured: boolean; developmentOnly: boolean }; email: { provider: string; configured: boolean; developmentOnly: boolean }; ai: { configured: boolean; model: string }; runner: { ok: boolean; docker: boolean }; payments: { key: string; name: string; state: string; note: string }[] }>("/admin/system"));
   if (loading || !data) return <PageLoader />;
   const row = (name: string, ok: boolean, note: string) => <li key={name} className="flex items-center justify-between gap-3 p-4"><span className="font-semibold">{name}</span><span className="flex-1 text-sm muted">{note}</span><StatusBadge status={ok ? "OK" : "PENDING"} label={ok ? "OK" : "awaiting configuration"} /></li>;
   return (
@@ -238,6 +238,7 @@ function System() {
       <Notice>Secrets are configured only through server environment variables; they are never shown here or sent to the browser.</Notice>
       <ul className="card divide-y divide-navy-100 dark:divide-navy-800">
         {row("SMS OTP", data.sms.configured && !data.sms.developmentOnly, `${data.sms.provider}${data.sms.developmentOnly ? " — development transport (codes in server log)" : ""}`)}
+        {row("Email codes", data.email.configured && !data.email.developmentOnly, `${data.email.provider}${data.email.developmentOnly ? " — development transport (codes in server log)" : ""}`)}
         {row("AI (Anthropic Claude)", data.ai.configured, data.ai.model)}
         {row("Code runner (Docker sandbox)", data.runner.ok && data.runner.docker, data.runner.ok ? "reachable" : "unreachable")}
         {data.payments.map((p) => row(p.name, p.state === "ready", `${p.state} — ${p.note}`))}
