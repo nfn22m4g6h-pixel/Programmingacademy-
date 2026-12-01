@@ -78,7 +78,7 @@ export const tg: Dict = {
   "pay.PENDING": "Интизор", "pay.SUCCEEDED": "Пардохт шуд", "pay.FAILED": "Хато", "pay.CANCELED": "Бекор шуд", "pay.REFUNDED": "Баргардонидан",
   "profile.title": "Профил", "profile.bio": "Дар бораи худ", "profile.city": "Шаҳр", "profile.country": "Кишвар", "profile.public": "Портфолиои оммавӣ", "profile.portfolioLink": "Пайванди портфолио",
   "profile.goals": "Ҳадафҳои таҳсил", "profile.dailyMinutes": "Дақиқа дар рӯз", "profile.weeklyLessons": "Дарс дар ҳафта", "profile.referral": "Барномаи даъват", "profile.referralText": "Дӯстатонро даъват кунед: вақте ки ӯ обунаи аввалро пардохт мекунад, шумо 7 рӯз ройгон мегиред.",
-  "profile.invited": "Даъватшудагон", "profile.language": "Забони интерфейс", "profile.analytics": "Таҳлили васеъ",
+  "profile.invited": "Даъватшудагон", "profile.changePassword": "Иваз кардани парол", "profile.currentPassword": "Пароли ҷорӣ", "profile.passwordChanged": "Парол иваз шуд", "err.WRONG_PASSWORD": "Пароли ҷорӣ нодуруст аст", "profile.language": "Забони интерфейс", "profile.analytics": "Таҳлили васеъ",
   "hist.lessons": "Таърихи дарсҳо", "hist.tests": "Натиҷаҳои санҷишҳо", "hist.submissions": "Фиристодани код",
   "notif.markAll": "Ҳамаро хондашуда қайд кардан", "ach.earned": "Гирифта шуд", "ach.locked": "Ҳанӯз гирифта нашудааст",
   "portfolio.title": "Портфолио", "portfolio.projects": "Лоиҳаҳо", "portfolio.solved": "масъалаи ҳалшуда",

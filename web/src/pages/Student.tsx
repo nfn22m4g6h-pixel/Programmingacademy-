@@ -97,8 +97,14 @@ export function ProfilePage() {
   const [f, setF] = useState<Partial<Profile> | null>(null);
   const [err, setErr] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
+  const [pw, setPw] = useState({ currentPassword: "", password: "" });
+  const [pwErr, setPwErr] = useState<unknown>(null);
   const { toast, toastNode } = useToast();
   if (prof.loading || !prof.data) return <PageLoader />;
+  const changePassword = async (e: FormEvent) => {
+    e.preventDefault(); setPwErr(null);
+    try { await api.post("/auth/password/change", pw); setPw({ currentPassword: "", password: "" }); toast(t("profile.passwordChanged")); } catch (x) { setPwErr(x); }
+  };
   const v = { ...prof.data.profile, ...f };
   const save = async (e: FormEvent) => {
     e.preventDefault(); setBusy(true); setErr(null);
@@ -134,6 +140,13 @@ export function ProfilePage() {
           <button className="btn-primary" disabled={busy}>{busy ? <Spinner /> : t("common.save")}</button>
         </form>
         <aside className="space-y-6">
+          <form onSubmit={changePassword} className="card space-y-3 p-5">
+            <h3 className="font-bold">🔑 {t("profile.changePassword")}</h3>
+            <div><label className="label" htmlFor="cur-pw">{t("profile.currentPassword")}</label><input id="cur-pw" className="input" type="password" autoComplete="current-password" value={pw.currentPassword} onChange={(e) => setPw({ ...pw, currentPassword: e.target.value })} required /></div>
+            <div><label className="label" htmlFor="new-pw">{t("auth.newPassword")}</label><input id="new-pw" className="input" type="password" autoComplete="new-password" minLength={8} value={pw.password} onChange={(e) => setPw({ ...pw, password: e.target.value })} required /><p className="mt-1 text-xs muted">{t("auth.passwordHint")}</p></div>
+            <ErrorBox error={pwErr} />
+            <button className="btn-primary w-full">{t("profile.changePassword")}</button>
+          </form>
           <div className="card p-5">
             <h3 className="font-bold">{t("profile.portfolioLink")}</h3>
             <a href={portfolioUrl} className="mt-2 block break-all text-sm text-gold-600 underline">{portfolioUrl}</a>

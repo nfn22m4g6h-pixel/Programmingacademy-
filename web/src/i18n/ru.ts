@@ -77,7 +77,7 @@ export const ru = {
   "pay.PENDING": "Ожидает", "pay.SUCCEEDED": "Оплачено", "pay.FAILED": "Ошибка", "pay.CANCELED": "Отменён", "pay.REFUNDED": "Возврат",
   "profile.title": "Профиль", "profile.bio": "О себе", "profile.city": "Город", "profile.country": "Страна", "profile.public": "Публичное портфолио", "profile.portfolioLink": "Ссылка на портфолио",
   "profile.goals": "Цели обучения", "profile.dailyMinutes": "Минут в день", "profile.weeklyLessons": "Уроков в неделю", "profile.referral": "Реферальная программа", "profile.referralText": "Пригласите друга: когда он оплатит первую подписку, вы получите 7 дней бесплатно.",
-  "profile.invited": "Приглашённые", "profile.language": "Язык интерфейса", "profile.analytics": "Расширенная аналитика",
+  "profile.invited": "Приглашённые", "profile.changePassword": "Сменить пароль", "profile.currentPassword": "Текущий пароль", "profile.passwordChanged": "Пароль изменён", "err.WRONG_PASSWORD": "Неверный текущий пароль", "profile.language": "Язык интерфейса", "profile.analytics": "Расширенная аналитика",
   "hist.lessons": "История уроков", "hist.tests": "Результаты тестов", "hist.submissions": "Отправки кода",
   "notif.markAll": "Отметить все прочитанными", "ach.earned": "Получено", "ach.locked": "Ещё не получено",
   "portfolio.title": "Портфолио", "portfolio.projects": "Проекты", "portfolio.solved": "решённых задач",

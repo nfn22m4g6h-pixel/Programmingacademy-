@@ -41,7 +41,7 @@ in production, registration stays disabled until a real channel is configured.
 
 ```bash
 npm test -w runner   # sandbox unit + Docker integration tests (C++, C#, TS, timeouts, no network)
-npm test -w server   # 43 tests: end-to-end API flows + every seeded task checked against a reference solution in the real runner
+npm test -w server   # 44 tests: end-to-end API flows + every seeded task checked against a reference solution in the real runner
 ```
 
 ## Features

@@ -174,6 +174,17 @@ authRouter.post("/logout", requireAuth, async (req, res) => {
   res.json({ ok: true });
 });
 
+/** Change password while logged in: requires the current password; other sessions are signed out. */
+authRouter.post("/password/change", authLimiter, requireAuth, async (req, res) => {
+  const body = parse(z.object({ currentPassword: z.string().min(1).max(128), password }), req.body);
+  const user = await prisma.user.findUniqueOrThrow({ where: { id: req.user!.id } });
+  if (!(await bcrypt.compare(body.currentPassword, user.passwordHash))) throw badRequest("WRONG_PASSWORD");
+  await prisma.user.update({ where: { id: user.id }, data: { passwordHash: await bcrypt.hash(body.password, 12) } });
+  await prisma.session.updateMany({ where: { userId: user.id, revokedAt: null, id: { not: req.user!.sessionId } }, data: { revokedAt: new Date() } });
+  await audit(req, "user.password_change", "User", user.id);
+  res.json({ ok: true });
+});
+
 authRouter.post("/password/reset", authLimiter, async (req, res) => {
   const body = parse(z.object({ verifyToken: z.string().min(10), password }), req.body);
   const { phone } = await consumeVerifyToken(body.verifyToken, "RESET_PASSWORD");

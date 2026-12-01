@@ -103,6 +103,16 @@ describe("authentication", () => {
     await agent.get("/api/auth/me").expect(401);
     await agent.post("/api/auth/login").send({ phone, password: "NewSecret456" }).expect(200);
   });
+  it("changes the password with the current one and signs out other sessions", async () => {
+    const other = request.agent(app);
+    await other.post("/api/auth/login").send({ phone, password: "NewSecret456" }).expect(200);
+    const bad = await agent.post("/api/auth/password/change").send({ currentPassword: "nope-1234", password: "Another789" });
+    expect(bad.body.error.code).toBe("WRONG_PASSWORD");
+    await agent.post("/api/auth/password/change").send({ currentPassword: "NewSecret456", password: "Another789" }).expect(200);
+    await agent.get("/api/auth/me").expect(200); // this session stays
+    await other.get("/api/auth/me").expect(401); // other sessions are revoked
+    await agent.post("/api/auth/password/change").send({ currentPassword: "Another789", password: "NewSecret456" }).expect(200);
+  });
   it("blocks cross-origin state-changing requests", async () => {
     await agent.post("/api/auth/logout").set("Origin", "https://evil.example").expect(403);
   });
