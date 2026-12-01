@@ -4,6 +4,7 @@ import { api, tjs } from "../../lib/api";
 import { useAsync, fmtDateTime } from "../../lib/hooks";
 import { ErrorBox, Modal, Notice, PageLoader, Spinner, Stat, StatusBadge, useToast } from "../../components/ui";
 import { useAuth } from "../../lib/auth";
+import { copyText } from "../../lib/browser";
 
 type Field = { key: string; type: "text" | "textarea" | "number" | "bool" | "select" | "json" | "datetime"; options?: string[]; required?: boolean };
 interface Resource { path: string; label: TKey; fields: Field[]; columns: string[]; filter?: string }
@@ -78,7 +79,7 @@ function ResourcePanel({ r }: { r: Resource }) {
             <thead className="text-left text-xs uppercase muted"><tr className="border-b border-navy-100 dark:border-navy-800"><th className="p-3">id</th>{r.columns.map((c) => <th key={c} className="p-3">{c}</th>)}<th className="p-3" /></tr></thead>
             <tbody>{data?.items.map((it) => (
               <tr key={String(it.id)} className="border-b border-navy-100 last:border-0 dark:border-navy-800">
-                <td className="p-3 font-mono text-[11px] muted" title={String(it.id)}><button onClick={() => navigator.clipboard.writeText(String(it.id))}>{String(it.id).slice(-8)}</button></td>
+                <td className="p-3 font-mono text-[11px] muted" title={String(it.id)}><button onClick={() => copyText(String(it.id))}>{String(it.id).slice(-8)}</button></td>
                 {r.columns.map((c) => <td key={c} className="p-3">{cell(it[c])}</td>)}
                 <td className="whitespace-nowrap p-3 text-right"><button className="btn-ghost px-2 py-1 text-xs" onClick={() => setEdit(it)}>{t("common.edit")}</button><button className="btn-ghost px-2 py-1 text-xs text-red-600" onClick={() => del(String(it.id))}>✕</button></td>
               </tr>

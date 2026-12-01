@@ -6,6 +6,7 @@ import { useAsync, fmtDate, fmtDateTime } from "../lib/hooks";
 import { useAuth } from "../lib/auth";
 import type { Plan, PlanKey } from "../lib/types";
 import { Container } from "../components/Layout";
+import { uuid } from "../lib/browser";
 import { Empty, ErrorBox, Notice, PageHeader, PageLoader, PlanBadge, Spinner, StatusBadge, useToast } from "../components/ui";
 
 interface Provider { key: string; name: string; ready: boolean; state: string; note: string }
@@ -59,7 +60,7 @@ export function Checkout() {
   const [gift, setGift] = useState(false);
   const [busy, setBusy] = useState(false);
   const [err, setErr] = useState<unknown>(null);
-  const [idem] = useState(() => crypto.randomUUID());
+  const [idem] = useState(() => uuid());
   useEffect(() => { if (data && !provider) setProvider(data.providers.find((p) => p.ready)?.key ?? data.providers[0].key); }, [data, provider]);
   useEffect(() => setPromoApplied(null), [months]);
   if (!data) return <PageLoader />;
@@ -91,6 +92,7 @@ export function Checkout() {
           </section>
           <section className="card p-6">
             <div className="label">{t("checkout.provider")}</div>
+            {!data.providers.some((x) => x.ready) && <div className="mb-3"><Notice tone="warn">{t("checkout.noProvider")}</Notice></div>}
             <div className="space-y-2">
               {data.providers.map((pr) => (
                 <label key={pr.key} className={`flex cursor-pointer items-center gap-3 rounded-xl border p-3 ${provider === pr.key ? "border-gold-500 bg-gold-100/40 dark:bg-gold-600/10" : "border-navy-100 dark:border-navy-700"} ${!pr.ready ? "opacity-60" : ""}`}>

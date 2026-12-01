@@ -6,6 +6,7 @@ import { useAsync, fmtDate, fmtDateTime } from "../lib/hooks";
 import { useAuth } from "../lib/auth";
 import type { Plan, Profile } from "../lib/types";
 import { Container } from "../components/Layout";
+import { copyText } from "../lib/browser";
 import { LogoMark } from "../components/Logo";
 import { Empty, ErrorBox, Notice, PageHeader, PageLoader, PlanBadge, Progress, Spinner, Stat, StatusBadge, useToast } from "../components/ui";
 
@@ -155,7 +156,7 @@ export function ProfilePage() {
             <h3 className="font-bold">🤝 {t("profile.referral")}</h3>
             <p className="mt-2 text-sm muted">{t("profile.referralText")}</p>
             <div className="mt-3 rounded-xl border-2 border-dashed border-gold-500 p-3 text-center font-mono text-xl font-bold tracking-widest">{prof.data.referralCode}</div>
-            <button className="btn-outline mt-3 w-full text-xs" onClick={() => { navigator.clipboard.writeText(inviteUrl); toast(t("common.copied")); }}>{t("common.copy")}</button>
+            <button className="btn-outline mt-3 w-full text-xs" onClick={async () => { if (await copyText(inviteUrl)) toast(t("common.copied")); }}>{t("common.copy")}</button>
             {!!refs.data?.referrals.length && <div className="mt-4"><div className="label">{t("profile.invited")}</div><ul className="space-y-1 text-sm">{refs.data.referrals.map((r, i) => <li key={i} className="flex justify-between"><span>{r.name}</span><span>{r.rewardGranted ? "🎁" : "…"}</span></li>)}</ul></div>}
           </div>
           {analytics.data && (

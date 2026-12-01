@@ -6,6 +6,7 @@ import { useAuth } from "../lib/auth";
 import { useTheme } from "../lib/hooks";
 import { api } from "../lib/api";
 import { PageLoader, PlanBadge } from "./ui";
+import { ErrorBoundary } from "./ErrorBoundary";
 
 function LangSwitch() {
   const { locale, setLocale } = useI18n();
@@ -155,7 +156,7 @@ export function Layout() {
           </div>
         )}
       </header>
-      <main className="flex-1"><Outlet /></main>
+      <main className="flex-1"><ErrorBoundary resetKey={loc.pathname} title={t("err.pageTitle")} text={t("err.pageText")} reload={t("err.reload")} home={t("nav.home")}><Outlet /></ErrorBoundary></main>
       <Footer />
     </div>
   );
