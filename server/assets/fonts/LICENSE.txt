@@ -1,0 +1,2 @@
+DejaVu fonts — Bitstream Vera derived, free license (see https://dejavu-fonts.github.io/License.html).
+Used for Cyrillic/Tajik glyphs in PDF certificates.

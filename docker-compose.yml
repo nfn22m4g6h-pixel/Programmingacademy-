@@ -1,0 +1,37 @@
+# PROGRAMMING ACADEMY 2.4 INTERNATIONAL — reference deployment.
+# Secrets come from .env (never committed). In production put `runner` on a separate VM.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_DB: pa_academy
+      POSTGRES_USER: pa
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD}
+    volumes: [pgdata:/var/lib/postgresql/data]
+    healthcheck: { test: ["CMD-SHELL", "pg_isready -U pa"], interval: 5s, retries: 10 }
+
+  api:
+    build: { context: ., dockerfile: server/Dockerfile }
+    env_file: .env
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://pa:${POSTGRES_PASSWORD}@db:5432/pa_academy?schema=public
+      RUNNER_URL: http://runner:4100
+    depends_on: { db: { condition: service_healthy } }
+
+  runner:
+    build: { context: ., dockerfile: runner/Dockerfile }
+    environment:
+      RUNNER_TOKEN: ${RUNNER_TOKEN:?set RUNNER_TOKEN}
+      RUNNER_CONCURRENCY: "4"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock   # isolate this service on its own host
+      - /tmp:/tmp                                    # sandbox source dirs are bind-mounted read-only into job containers
+
+  web:
+    build: { context: ., dockerfile: web/Dockerfile }
+    ports: ["${WEB_PORT:-80}:80"]
+    depends_on: [api]
+
+volumes:
+  pgdata:

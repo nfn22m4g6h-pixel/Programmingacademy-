@@ -1,0 +1,728 @@
+// PROGRAMMING ACADEMY 2.4 INTERNATIONAL — relational data model (PostgreSQL)
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum RoleKey {
+  STUDENT
+  TEACHER
+  ADMIN
+}
+
+enum Locale {
+  ru
+  tg
+}
+
+enum OtpPurpose {
+  REGISTER
+  RESET_PASSWORD
+}
+
+enum Track {
+  CPP
+  CSHARP
+  WEB
+}
+
+enum Level {
+  BEGINNER
+  INTERMEDIATE
+  ADVANCED
+  GENERAL
+}
+
+enum PlanKey {
+  FREE
+  PRO
+  PREMIUM
+  BUSINESS
+}
+
+enum CodeLanguage {
+  cpp
+  csharp
+  javascript
+  typescript
+  html
+}
+
+enum SubmissionStatus {
+  PENDING
+  ACCEPTED
+  WRONG_ANSWER
+  COMPILE_ERROR
+  RUNTIME_ERROR
+  TIME_LIMIT
+  RUNNER_UNAVAILABLE
+}
+
+enum ProjectKind {
+  STUDIO
+  COURSE_FINAL
+  PORTFOLIO
+}
+
+enum CertificateKind {
+  COURSE
+  OLYMPIAD_DIPLOMA
+}
+
+enum SubscriptionStatus {
+  ACTIVE
+  CANCELED
+  EXPIRED
+}
+
+enum PaymentProvider {
+  ALIF
+  DUSHANBE_CITY
+  ESKHATA
+  SANDBOX
+  MANUAL
+}
+
+enum PaymentStatus {
+  PENDING
+  SUCCEEDED
+  FAILED
+  CANCELED
+  REFUNDED
+}
+
+enum AIFeature {
+  ASSISTANT
+  STUDIO
+}
+
+model Role {
+  id          Int     @id @default(autoincrement())
+  key         RoleKey @unique
+  description String
+  users       User[]
+}
+
+model User {
+  id              String    @id @default(cuid())
+  phone           String    @unique // E.164
+  passwordHash    String
+  roleId          Int
+  role            Role      @relation(fields: [roleId], references: [id])
+  phoneVerifiedAt DateTime?
+  email           String?   @unique
+  emailVerifiedAt DateTime?
+  termsAcceptedAt DateTime? // consent to the public offer & personal-data processing
+  termsVersion    String?
+  isActive        Boolean   @default(true)
+  locale          Locale    @default(ru)
+  referralCode    String    @unique
+  referredById    String?
+  referredBy      User?     @relation("UserReferrer", fields: [referredById], references: [id], onDelete: SetNull)
+  referredUsers   User[]    @relation("UserReferrer")
+  createdAt       DateTime  @default(now())
+  updatedAt       DateTime  @updatedAt
+
+  profile           Profile?
+  sessions          Session[]
+  enrollments       Enrollment[]
+  lessonProgress    LessonProgress[]
+  submissions       Submission[]
+  codeDrafts        CodeDraft[]
+  testResults       TestResult[]
+  projects          Project[]
+  certificates      Certificate[]
+  achievements      UserAchievement[]
+  subscriptions     Subscription[]       @relation("SubscriptionOwner")
+  giftedSubs        Subscription[]       @relation("SubscriptionGifter")
+  payments          Payment[]
+  promoRedemptions  PromoRedemption[]
+  referralsMade     Referral[]           @relation("ReferralReferrer")
+  referralReceived  Referral?            @relation("ReferralReferred")
+  notifications     Notification[]
+  feedbackGiven     TeacherFeedback[]    @relation("FeedbackTeacher")
+  feedbackReceived  TeacherFeedback[]    @relation("FeedbackStudent")
+  aiUsage           AIUsage[]
+  auditLogs         AuditLog[]
+  olympiadEntries   OlympiadParticipant[]
+  ownedGroups       Group[]
+  groupMemberships  GroupMember[]
+  giftsPurchased    GiftCode[]           @relation("GiftPurchaser")
+  giftsRedeemed     GiftCode[]           @relation("GiftRedeemer")
+  taughtCourses     Course[]
+
+  @@index([roleId])
+  @@index([createdAt])
+}
+
+model Session {
+  id        String    @id @default(cuid())
+  tokenHash String    @unique
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  ip        String?
+  userAgent String?
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+model OtpChallenge {
+  id          String     @id @default(cuid())
+  phone       String
+  purpose     OtpPurpose
+  provider    String
+  channel     String     @default("sms") // sms | email
+  email       String? // code target when channel = email
+  codeHash    String? // only for providers where we generate the code ourselves
+  attempts    Int        @default(0)
+  expiresAt   DateTime
+  verifiedAt  DateTime?
+  consumedAt  DateTime?
+  verifyToken String?    @unique // one-time token returned after successful verification
+  ip          String?
+  createdAt   DateTime   @default(now())
+
+  @@index([phone, purpose, createdAt])
+}
+
+model Profile {
+  id                String    @id @default(cuid())
+  userId            String    @unique
+  user              User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  firstName         String
+  lastName          String
+  bio               String?
+  city              String?
+  country           String?   @default("TJ")
+  avatarColor       String    @default("#0B1F4B")
+  portfolioSlug     String    @unique
+  portfolioPublic   Boolean   @default(true)
+  dailyGoalMinutes  Int       @default(30)
+  weeklyGoalLessons Int       @default(5)
+  streakCount       Int       @default(0)
+  longestStreak     Int       @default(0)
+  lastActiveDate    DateTime? @db.Date
+  updatedAt         DateTime  @updatedAt
+}
+
+model Course {
+  id            String    @id @default(cuid())
+  slug          String    @unique
+  track         Track
+  level         Level
+  titleRu       String
+  titleTg       String
+  descriptionRu String
+  descriptionTg String
+  order         Int       @default(0)
+  requiredPlan  PlanKey   @default(PRO)
+  isPublished   Boolean   @default(true)
+  accentColor   String    @default("#C9A227")
+  teacherId     String?
+  teacher       User?     @relation(fields: [teacherId], references: [id], onDelete: SetNull)
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  lessons      Lesson[]
+  enrollments  Enrollment[]
+  assignments  Assignment[]
+  tests        Test[]
+  certificates Certificate[]
+  projects     Project[]
+
+  @@index([track, level])
+}
+
+model Lesson {
+  id          String       @id @default(cuid())
+  courseId    String
+  course      Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  order       Int
+  titleRu     String
+  titleTg     String
+  contentRu   String // markdown
+  contentTg   String
+  videoUrl    String?
+  exampleCode String?
+  language    CodeLanguage
+  isPreview   Boolean      @default(false) // available on FREE plan
+  durationMin Int          @default(15)
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+
+  progress    LessonProgress[]
+  assignments Assignment[]
+  tests       Test[]
+
+  @@unique([courseId, order])
+}
+
+model Enrollment {
+  id          String    @id @default(cuid())
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId    String
+  course      Course    @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  progressPct Int       @default(0)
+  startedAt   DateTime  @default(now())
+  completedAt DateTime?
+
+  @@unique([userId, courseId])
+  @@index([courseId])
+}
+
+model LessonProgress {
+  id           String   @id @default(cuid())
+  userId       String
+  user         User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lessonId     String
+  lesson       Lesson   @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+  completedAt  DateTime @default(now())
+  timeSpentSec Int      @default(0)
+
+  @@unique([userId, lessonId])
+  @@index([userId, completedAt])
+}
+
+model Assignment {
+  id             String       @id @default(cuid())
+  courseId       String
+  course         Course       @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lessonId       String?
+  lesson         Lesson?      @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+  titleRu        String
+  titleTg        String
+  descriptionRu  String
+  descriptionTg  String
+  language       CodeLanguage
+  starterCode    String
+  testCases      Json // [{ input, expected, hidden }]
+  points         Int          @default(10)
+  isFinalProject Boolean      @default(false)
+  isAdvanced     Boolean      @default(false) // PRO+ "advanced practice"
+  createdAt      DateTime     @default(now())
+
+  submissions Submission[]
+  drafts      CodeDraft[]
+
+  @@index([courseId])
+}
+
+model Submission {
+  id                String           @id @default(cuid())
+  userId            String
+  user              User             @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assignmentId      String?
+  assignment        Assignment?      @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  olympiadProblemId String?
+  olympiadProblem   OlympiadProblem? @relation(fields: [olympiadProblemId], references: [id], onDelete: Cascade)
+  language          CodeLanguage
+  code              String
+  status            SubmissionStatus @default(PENDING)
+  passedTests       Int              @default(0)
+  totalTests        Int              @default(0)
+  score             Int              @default(0)
+  details           Json? // per-test results (hidden tests redacted when returned)
+  createdAt         DateTime         @default(now())
+
+  feedback TeacherFeedback[]
+
+  @@index([userId, createdAt])
+  @@index([assignmentId])
+  @@index([olympiadProblemId])
+}
+
+model CodeDraft {
+  id           String     @id @default(cuid())
+  userId       String
+  user         User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  assignmentId String
+  assignment   Assignment @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  code         String
+  updatedAt    DateTime   @updatedAt
+
+  @@unique([userId, assignmentId])
+}
+
+model Test {
+  id           String   @id @default(cuid())
+  courseId     String
+  course       Course   @relation(fields: [courseId], references: [id], onDelete: Cascade)
+  lessonId     String?
+  lesson       Lesson?  @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+  titleRu      String
+  titleTg      String
+  questions    Json // [{ qRu, qTg, optionsRu[], optionsTg[], correct }]
+  passingScore Int      @default(70)
+  isFinal      Boolean  @default(false)
+  isBasic      Boolean  @default(true) // basic tests are available on FREE
+  createdAt    DateTime @default(now())
+
+  results TestResult[]
+
+  @@index([courseId])
+}
+
+model TestResult {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  testId    String
+  test      Test     @relation(fields: [testId], references: [id], onDelete: Cascade)
+  score     Int
+  passed    Boolean
+  answers   Json
+  createdAt DateTime @default(now())
+
+  @@index([userId, testId])
+}
+
+model Project {
+  id          String      @id @default(cuid())
+  userId      String
+  user        User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId    String?
+  course      Course?     @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  kind        ProjectKind @default(STUDIO)
+  title       String
+  description String?
+  prompt      String?
+  html        String      @default("")
+  css         String      @default("")
+  js          String      @default("")
+  isPublished Boolean     @default(false)
+  publishSlug String?     @unique
+  publishedAt DateTime?
+  showInPortfolio Boolean @default(false)
+  createdAt   DateTime    @default(now())
+  updatedAt   DateTime    @updatedAt
+
+  feedback TeacherFeedback[]
+
+  @@index([userId])
+}
+
+model Olympiad {
+  id            String       @id @default(cuid())
+  slug          String       @unique
+  titleRu       String
+  titleTg       String
+  descriptionRu String
+  descriptionTg String
+  language      CodeLanguage
+  startsAt      DateTime
+  endsAt        DateTime
+  durationMin   Int          @default(120)
+  isPublished   Boolean      @default(true)
+  resultsFinal  Boolean      @default(false)
+  createdAt     DateTime     @default(now())
+
+  problems     OlympiadProblem[]
+  participants OlympiadParticipant[]
+  certificates Certificate[]
+}
+
+model OlympiadProblem {
+  id          String   @id @default(cuid())
+  olympiadId  String
+  olympiad    Olympiad @relation(fields: [olympiadId], references: [id], onDelete: Cascade)
+  order       Int
+  titleRu     String
+  titleTg     String
+  statementRu String
+  statementTg String
+  testCases   Json
+  points      Int      @default(100)
+  starterCode String   @default("")
+
+  submissions Submission[]
+
+  @@unique([olympiadId, order])
+}
+
+model OlympiadParticipant {
+  id          String    @id @default(cuid())
+  olympiadId  String
+  olympiad    Olympiad  @relation(fields: [olympiadId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  startedAt   DateTime  @default(now())
+  finishedAt  DateTime?
+  totalScore  Int       @default(0)
+  penaltySec  Int       @default(0)
+  bestScores  Json      @default("{}") // { problemId: score }
+
+  @@unique([olympiadId, userId])
+  @@index([olympiadId, totalScore])
+}
+
+model Certificate {
+  id               String          @id @default(cuid())
+  number           String          @unique // PA-2026-XXXXXX
+  verificationCode String          @unique
+  kind             CertificateKind
+  userId           String
+  user             User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  courseId         String?
+  course           Course?         @relation(fields: [courseId], references: [id], onDelete: SetNull)
+  olympiadId       String?
+  olympiad         Olympiad?       @relation(fields: [olympiadId], references: [id], onDelete: SetNull)
+  studentName      String
+  titleRu          String
+  titleTg          String
+  placeRank        Int?
+  issuedAt         DateTime        @default(now())
+  revokedAt        DateTime?
+  revokeReason     String?
+
+  @@unique([userId, courseId])
+  @@unique([userId, olympiadId])
+}
+
+model Achievement {
+  id      String            @id @default(cuid())
+  key     String            @unique
+  titleRu String
+  titleTg String
+  descRu  String
+  descTg  String
+  icon    String
+  users   UserAchievement[]
+}
+
+model UserAchievement {
+  id            String      @id @default(cuid())
+  userId        String
+  user          User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  achievementId String
+  achievement   Achievement @relation(fields: [achievementId], references: [id], onDelete: Cascade)
+  earnedAt      DateTime    @default(now())
+
+  @@unique([userId, achievementId])
+}
+
+model Subscription {
+  id                 String             @id @default(cuid())
+  userId             String
+  user               User               @relation("SubscriptionOwner", fields: [userId], references: [id], onDelete: Cascade)
+  plan               PlanKey
+  status             SubscriptionStatus @default(ACTIVE)
+  currentPeriodStart DateTime
+  currentPeriodEnd   DateTime
+  cancelAtPeriodEnd  Boolean            @default(false)
+  canceledAt         DateTime?
+  giftedById         String?
+  giftedBy           User?              @relation("SubscriptionGifter", fields: [giftedById], references: [id], onDelete: SetNull)
+  createdAt          DateTime           @default(now())
+  updatedAt          DateTime           @updatedAt
+
+  payments Payment[]
+  group    Group?
+
+  @@index([userId, status])
+  @@index([currentPeriodEnd])
+}
+
+model Group {
+  id             String        @id @default(cuid())
+  name           String
+  ownerId        String
+  owner          User          @relation(fields: [ownerId], references: [id], onDelete: Cascade)
+  subscriptionId String?       @unique
+  subscription   Subscription? @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  maxSeats       Int           @default(20)
+  createdAt      DateTime      @default(now())
+  members        GroupMember[]
+}
+
+model GroupMember {
+  id       String   @id @default(cuid())
+  groupId  String
+  group    Group    @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  userId   String
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  joinedAt DateTime @default(now())
+
+  @@unique([groupId, userId])
+  @@index([userId])
+}
+
+model Payment {
+  id             String          @id @default(cuid())
+  userId         String
+  user           User            @relation(fields: [userId], references: [id], onDelete: Restrict)
+  subscriptionId String?
+  subscription   Subscription?   @relation(fields: [subscriptionId], references: [id], onDelete: SetNull)
+  provider       PaymentProvider
+  status         PaymentStatus   @default(PENDING)
+  plan           PlanKey
+  months         Int             @default(1)
+  amountDiram    Int // amount in dirams (1 TJS = 100 dirams)
+  discountDiram  Int             @default(0)
+  currency       String          @default("TJS")
+  isGift         Boolean         @default(false)
+  promoCodeId    String?
+  promoCode      PromoCode?      @relation(fields: [promoCodeId], references: [id], onDelete: SetNull)
+  externalId     String?
+  idempotencyKey String          @unique
+  confirmedAt    DateTime?
+  refundedAt     DateTime?
+  refundReason   String?
+  failureReason  String?
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
+
+  events      PaymentEvent[]
+  redemptions PromoRedemption[]
+  gift        GiftCode?
+
+  @@unique([provider, externalId])
+  @@index([userId, createdAt])
+  @@index([status])
+}
+
+model PaymentEvent {
+  id             String          @id @default(cuid())
+  provider       PaymentProvider
+  eventId        String
+  paymentId      String?
+  payment        Payment?        @relation(fields: [paymentId], references: [id], onDelete: SetNull)
+  signatureValid Boolean
+  payload        Json
+  receivedAt     DateTime        @default(now())
+
+  @@unique([provider, eventId])
+}
+
+model PromoCode {
+  id              String    @id @default(cuid())
+  code            String    @unique
+  discountPercent Int
+  maxUses         Int       @default(100)
+  usedCount       Int       @default(0)
+  plan            PlanKey?
+  validFrom       DateTime  @default(now())
+  validUntil      DateTime?
+  isActive        Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+
+  payments    Payment[]
+  redemptions PromoRedemption[]
+}
+
+model PromoRedemption {
+  id          String    @id @default(cuid())
+  promoCodeId String
+  promoCode   PromoCode @relation(fields: [promoCodeId], references: [id], onDelete: Cascade)
+  userId      String
+  user        User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  paymentId   String
+  payment     Payment   @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  createdAt   DateTime  @default(now())
+
+  @@unique([promoCodeId, userId])
+}
+
+model GiftCode {
+  id           String    @id @default(cuid())
+  code         String    @unique
+  plan         PlanKey
+  months       Int
+  purchaserId  String
+  purchaser    User      @relation("GiftPurchaser", fields: [purchaserId], references: [id], onDelete: Cascade)
+  paymentId    String    @unique
+  payment      Payment   @relation(fields: [paymentId], references: [id], onDelete: Cascade)
+  redeemedById String?
+  redeemedBy   User?     @relation("GiftRedeemer", fields: [redeemedById], references: [id], onDelete: SetNull)
+  redeemedAt   DateTime?
+  createdAt    DateTime  @default(now())
+}
+
+model Referral {
+  id            String   @id @default(cuid())
+  referrerId    String
+  referrer      User     @relation("ReferralReferrer", fields: [referrerId], references: [id], onDelete: Cascade)
+  referredId    String   @unique
+  referred      User     @relation("ReferralReferred", fields: [referredId], references: [id], onDelete: Cascade)
+  rewardGranted Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  @@index([referrerId])
+}
+
+model Notification {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  type      String
+  titleRu   String
+  titleTg   String
+  bodyRu    String
+  bodyTg    String
+  link      String?
+  readAt    DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId, readAt])
+}
+
+model TeacherFeedback {
+  id           String      @id @default(cuid())
+  teacherId    String
+  teacher      User        @relation("FeedbackTeacher", fields: [teacherId], references: [id], onDelete: Cascade)
+  studentId    String
+  student      User        @relation("FeedbackStudent", fields: [studentId], references: [id], onDelete: Cascade)
+  submissionId String?
+  submission   Submission? @relation(fields: [submissionId], references: [id], onDelete: SetNull)
+  projectId    String?
+  project      Project?    @relation(fields: [projectId], references: [id], onDelete: SetNull)
+  message      String
+  rating       Int?
+  createdAt    DateTime    @default(now())
+
+  @@index([studentId])
+}
+
+model AIUsage {
+  id           String    @id @default(cuid())
+  userId       String
+  user         User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  feature      AIFeature
+  action       String
+  model        String
+  inputTokens  Int       @default(0)
+  outputTokens Int       @default(0)
+  createdAt    DateTime  @default(now())
+
+  @@index([userId, createdAt])
+}
+
+/** Integration settings set from the admin panel; values are AES-256-GCM encrypted. */
+model AppSetting {
+  key         String   @id
+  value       String
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  actorId   String?
+  actor     User?    @relation(fields: [actorId], references: [id], onDelete: SetNull)
+  action    String
+  entity    String
+  entityId  String?
+  meta      Json?
+  ip        String?
+  createdAt DateTime @default(now())
+
+  @@index([entity, entityId])
+  @@index([createdAt])
+}
