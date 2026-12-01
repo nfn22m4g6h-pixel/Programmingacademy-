@@ -19,12 +19,13 @@ rand() { openssl rand -hex "$1"; }
 # ---------- 1. System packages, Docker, swap, firewall ----------
 say "Installing Docker and system packages (2–4 minutes)…"
 export DEBIAN_FRONTEND=noninteractive
-apt-get update -qq
-apt-get install -y -qq ca-certificates curl git openssl ufw >/dev/null
+APT="apt-get -o DPkg::Lock::Timeout=900"
+$APT update -qq
+$APT install -y -qq ca-certificates curl git openssl ufw >/dev/null
 if ! command -v docker >/dev/null 2>&1; then
-  apt-get install -y -qq docker.io docker-compose-v2 >/dev/null 2>&1 || curl -fsSL https://get.docker.com | sh >/dev/null
+  $APT install -y -qq docker.io docker-compose-v2 >/dev/null 2>&1 || curl -fsSL https://get.docker.com | sh >/dev/null
 fi
-docker compose version >/dev/null 2>&1 || apt-get install -y -qq docker-compose-v2 >/dev/null
+docker compose version >/dev/null 2>&1 || $APT install -y -qq docker-compose-v2 >/dev/null
 systemctl enable --now docker >/dev/null 2>&1 || true
 ok "Docker $(docker --version | cut -d' ' -f3 | tr -d ,)"
 
