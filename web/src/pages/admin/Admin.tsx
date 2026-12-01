@@ -3,6 +3,7 @@ import { useI18n, type TKey } from "../../i18n";
 import { api, tjs } from "../../lib/api";
 import { useAsync, fmtDateTime } from "../../lib/hooks";
 import { ErrorBox, Modal, Notice, PageLoader, Spinner, Stat, StatusBadge, useToast } from "../../components/ui";
+import { useAuth } from "../../lib/auth";
 
 type Field = { key: string; type: "text" | "textarea" | "number" | "bool" | "select" | "json" | "datetime"; options?: string[]; required?: boolean };
 interface Resource { path: string; label: TKey; fields: Field[]; columns: string[]; filter?: string }
@@ -229,20 +230,86 @@ function SimpleList({ path, cols, actions }: { path: string; cols: [string, (r: 
   );
 }
 
-function System() {
-  const { data, loading } = useAsync(() => api.get<{ sms: { provider: string; configured: boolean; developmentOnly: boolean }; email: { provider: string; configured: boolean; developmentOnly: boolean }; ai: { configured: boolean; model: string }; runner: { ok: boolean; docker: boolean }; payments: { key: string; name: string; state: string; note: string }[] }>("/admin/system"));
-  if (loading || !data) return <PageLoader />;
-  const row = (name: string, ok: boolean, note: string) => <li key={name} className="flex items-center justify-between gap-3 p-4"><span className="font-semibold">{name}</span><span className="flex-1 text-sm muted">{note}</span><StatusBadge status={ok ? "OK" : "PENDING"} label={ok ? "OK" : "awaiting configuration"} /></li>;
+type ChannelInfo = { provider: string; configured: boolean; developmentOnly: boolean; source?: string | null; from?: string | null };
+type SystemInfo = { sms: ChannelInfo; email: ChannelInfo; ai: { configured: boolean; source: string | null; model: string }; runner: { ok: boolean; docker: boolean }; payments: { key: string; name: string; state: string; note: string }[] };
+
+function IntegrationCard({ title, help, ok, children }: { title: string; help: string; ok: boolean; children: React.ReactNode }) {
+  const { t } = useI18n();
   return (
-    <div className="space-y-4">
-      <Notice>Secrets are configured only through server environment variables; they are never shown here or sent to the browser.</Notice>
-      <ul className="card divide-y divide-navy-100 dark:divide-navy-800">
-        {row("SMS OTP", data.sms.configured && !data.sms.developmentOnly, `${data.sms.provider}${data.sms.developmentOnly ? " — development transport (codes in server log)" : ""}`)}
-        {row("Email codes", data.email.configured && !data.email.developmentOnly, `${data.email.provider}${data.email.developmentOnly ? " — development transport (codes in server log)" : ""}`)}
-        {row("AI (Anthropic Claude)", data.ai.configured, data.ai.model)}
-        {row("Code runner (Docker sandbox)", data.runner.ok && data.runner.docker, data.runner.ok ? "reachable" : "unreachable")}
-        {data.payments.map((p) => row(p.name, p.state === "ready", `${p.state} — ${p.note}`))}
-      </ul>
+    <div className="card space-y-4 p-5">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div><h3 className="font-bold">{title}</h3><p className="mt-1 max-w-xl text-sm muted">{help}</p></div>
+        <StatusBadge status={ok ? "OK" : "PENDING"} label={ok ? t("int.configured") : t("int.notConfigured")} />
+      </div>
+      {children}
+    </div>
+  );
+}
+
+function System() {
+  const { t, errMsg } = useI18n();
+  const { me } = useAuth();
+  const { data, loading, reload } = useAsync(() => api.get<SystemInfo>("/admin/system"));
+  const [aiKey, setAiKey] = useState("");
+  const [aiMsg, setAiMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [mail, setMail] = useState({ from: "", appPassword: "" });
+  const [testTo, setTestTo] = useState(me?.email ?? "");
+  const [mailMsg, setMailMsg] = useState<{ ok: boolean; text: string } | null>(null);
+  const [busy, setBusy] = useState<string | null>(null);
+  if (loading || !data) return <PageLoader />;
+  const run = async (key: string, fn: () => Promise<void>, onErr: (m: string) => void) => {
+    setBusy(key);
+    try { await fn(); await reload(); } catch (e) { onErr(errMsg(e)); } finally { setBusy(null); }
+  };
+  const row = (name: string, ok: boolean, note: string) => <li key={name} className="flex items-center justify-between gap-3 p-4"><span className="font-semibold">{name}</span><span className="flex-1 text-sm muted">{note}</span><StatusBadge status={ok ? "OK" : "PENDING"} label={ok ? "OK" : "awaiting configuration"} /></li>;
+  const aiEnv = data.ai.source === "env";
+  const mailEnv = data.email.source === "env";
+  const mailOk = data.email.configured && !data.email.developmentOnly;
+  return (
+    <div className="space-y-6">
+      <IntegrationCard title={t("int.ai")} help={t("int.aiHelp")} ok={data.ai.configured}>
+        {aiEnv ? <Notice>{t("int.fromEnv")}</Notice> : (
+          <form className="flex flex-col gap-2 sm:flex-row" onSubmit={(e) => { e.preventDefault(); run("ai", async () => { await api.put("/admin/settings/ai", { apiKey: aiKey }); setAiKey(""); setAiMsg({ ok: true, text: t("int.keySaved") }); }, (m) => setAiMsg({ ok: false, text: m })); }}>
+            <label className="sr-only" htmlFor="ai-key">{t("int.apiKey")}</label>
+            <input id="ai-key" className="input font-mono" type="password" autoComplete="off" placeholder={data.ai.configured ? "••••••••••••  (" + t("int.keepPassword") + ")" : "sk-ant-…"} value={aiKey} onChange={(e) => setAiKey(e.target.value)} />
+            <button className="btn-gold shrink-0" disabled={!aiKey || busy === "ai"}>{busy === "ai" ? <Spinner /> : t("common.save")}</button>
+          </form>
+        )}
+        <div className="flex flex-wrap gap-2">
+          <button className="btn-outline" disabled={!data.ai.configured || busy === "ai-test"} onClick={() => run("ai-test", async () => { const r = await api.post<{ ok: boolean; model?: string; error?: string }>("/admin/settings/ai/test"); setAiMsg(r.ok ? { ok: true, text: `${t("int.keyOk")} · ${r.model}` } : { ok: false, text: t(`err.${r.error}` as TKey) }); }, (m) => setAiMsg({ ok: false, text: m }))}>{busy === "ai-test" ? <Spinner /> : t("int.check")}</button>
+          {data.ai.configured && !aiEnv && <button className="btn-ghost text-red-600" onClick={() => run("ai-clear", async () => { await api.put("/admin/settings/ai", { apiKey: null }); setAiMsg(null); }, (m) => setAiMsg({ ok: false, text: m }))}>{t("int.clear")}</button>}
+        </div>
+        {aiMsg && <Notice tone={aiMsg.ok ? "success" : "warn"}>{aiMsg.text}</Notice>}
+      </IntegrationCard>
+
+      <IntegrationCard title={t("int.email")} help={t("int.emailHelp")} ok={mailOk}>
+        {mailEnv ? <Notice>{t("int.fromEnv")}</Notice> : (
+          <form className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => { e.preventDefault(); run("mail", async () => { await api.put("/admin/settings/email", { from: mail.from || data.email.from, appPassword: mail.appPassword || undefined }); setMail({ from: "", appPassword: "" }); setMailMsg({ ok: true, text: t("int.keySaved") }); }, (m) => setMailMsg({ ok: false, text: m })); }}>
+            <div><label className="label" htmlFor="gmail">{t("int.gmail")}</label><input id="gmail" className="input" type="email" autoComplete="off" placeholder={data.email.from ?? "academy@gmail.com"} value={mail.from} onChange={(e) => setMail({ ...mail, from: e.target.value })} /></div>
+            <div><label className="label" htmlFor="gmail-pass">{t("int.appPassword")}</label><input id="gmail-pass" className="input font-mono" type="password" autoComplete="off" placeholder={mailOk ? t("int.keepPassword") : "abcd efgh ijkl mnop"} value={mail.appPassword} onChange={(e) => setMail({ ...mail, appPassword: e.target.value })} /></div>
+            <div className="sm:col-span-2"><button className="btn-gold" disabled={busy === "mail" || (!mail.from && !data.email.from) || (!mailOk && !mail.appPassword)}>{busy === "mail" ? <Spinner /> : t("common.save")}</button></div>
+          </form>
+        )}
+        {mailOk && (
+          <form className="flex flex-col gap-2 sm:flex-row sm:items-end" onSubmit={(e) => { e.preventDefault(); run("mail-test", async () => { await api.post("/admin/settings/email/test", { to: testTo }); setMailMsg({ ok: true, text: `${t("int.testSent")}: ${testTo}` }); }, (m) => setMailMsg({ ok: false, text: m })); }}>
+            <div className="flex-1"><label className="label" htmlFor="test-to">{t("int.testTo")}</label><input id="test-to" className="input" type="email" value={testTo} onChange={(e) => setTestTo(e.target.value)} required /></div>
+            <button className="btn-outline shrink-0" disabled={busy === "mail-test"}>{busy === "mail-test" ? <Spinner /> : t("int.check")}</button>
+            {!mailEnv && <button type="button" className="btn-ghost shrink-0 text-red-600" onClick={() => run("mail-clear", async () => { await api.put("/admin/settings/email", { from: null }); setMailMsg(null); }, (m) => setMailMsg({ ok: false, text: m }))}>{t("int.clear")}</button>}
+          </form>
+        )}
+        {mailMsg && <Notice tone={mailMsg.ok ? "success" : "warn"}>{mailMsg.text}</Notice>}
+      </IntegrationCard>
+
+      <div>
+        <h3 className="mb-3 font-bold">{t("int.status")}</h3>
+        <ul className="card divide-y divide-navy-100 dark:divide-navy-800">
+          {row("SMS OTP", data.sms.configured && !data.sms.developmentOnly, data.sms.provider)}
+          {row("Email", mailOk, `${data.email.provider}${data.email.from ? " · " + data.email.from : ""}`)}
+          {row("AI (Anthropic Claude)", data.ai.configured, data.ai.model)}
+          {row("Code runner (Docker sandbox)", data.runner.ok && data.runner.docker, data.runner.ok ? "reachable" : "unreachable")}
+          {data.payments.map((p) => row(p.name, p.state === "ready", `${p.state} — ${p.note}`))}
+        </ul>
+      </div>
     </div>
   );
 }

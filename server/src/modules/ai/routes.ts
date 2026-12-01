@@ -22,7 +22,7 @@ const ACTIONS = {
 
 aiRouter.get("/status", async (req, res) => {
   const plan = await getEffectivePlan(req.user!.id);
-  res.json({ ...aiStatus(), usedToday: await aiUsageToday(req.user!.id), dailyLimit: plan.aiDailyLimit });
+  res.json({ ...(await aiStatus()), usedToday: await aiUsageToday(req.user!.id), dailyLimit: plan.aiDailyLimit });
 });
 
 aiRouter.post("/assistant", aiLimiter, async (req, res) => {

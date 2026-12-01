@@ -339,6 +339,31 @@ describe("certificates & olympiad & admin", () => {
     expect(logs.body.items.some((l: { action: string }) => l.action === "payment.refund")).toBe(true);
   });
 
+  it("stores integration keys encrypted, never returns them, and only admins can set them", async () => {
+    await agent.put("/api/admin/settings/ai").send({ apiKey: "sk-ant-test-0123456789abcdef" }).expect(403);
+    const set = await admin.put("/api/admin/settings/ai").send({ apiKey: "sk-ant-test-0123456789abcdef" }).expect(200);
+    expect(set.body).toMatchObject({ configured: true, source: "admin" });
+    expect(JSON.stringify(set.body)).not.toContain("sk-ant-test");
+    const status = await agent.get("/api/ai/status").expect(200);
+    expect(status.body.configured).toBe(true);
+    const row = await prisma.appSetting.findUniqueOrThrow({ where: { key: "ANTHROPIC_API_KEY" } });
+    expect(row.value).not.toContain("sk-ant-test"); // encrypted at rest
+    const sys = await admin.get("/api/admin/system").expect(200);
+    expect(JSON.stringify(sys.body)).not.toContain("sk-ant-test");
+    await admin.put("/api/admin/settings/ai").send({ apiKey: null }).expect(200);
+    expect((await agent.get("/api/ai/status")).body.configured).toBe(false);
+
+    const em = await admin.put("/api/admin/settings/email").send({ from: "Academy.Codes@gmail.com", appPassword: "abcd efgh ijkl mnop" }).expect(200);
+    expect(em.body).toMatchObject({ provider: "smtp", configured: true, source: "admin", from: "academy.codes@gmail.com" });
+    const ch = await request(app).get("/api/auth/otp-channels").expect(200);
+    expect(ch.body.email).toMatchObject({ provider: "smtp", configured: true });
+    expect(JSON.stringify(ch.body)).not.toContain("abcdefghijklmnop");
+    const pass = await prisma.appSetting.findUniqueOrThrow({ where: { key: "SMTP_PASS" } });
+    expect(pass.value).not.toContain("abcdefgh");
+    await admin.put("/api/admin/settings/email").send({ from: null }).expect(200);
+    expect((await request(app).get("/api/auth/otp-channels")).body.email.provider).toBe("console");
+  });
+
   it("admin CRUD validates input", async () => {
     await admin.post("/api/admin/promo-codes").send({ code: "x", discountPercent: 500 }).expect(400);
     const p = await admin.post("/api/admin/promo-codes").send({ code: "summer26", discountPercent: 15 }).expect(201);

@@ -2,6 +2,7 @@ import nodemailer, { type Transporter } from "nodemailer";
 import { config, isProd } from "../../config.js";
 import { numericCode, sha256, safeEqual } from "../../lib/crypto.js";
 import { unavailable } from "../../lib/errors.js";
+import { getSetting } from "../../lib/settings.js";
 
 /**
  * One-time codes by email. We generate the code (6 digits), store only its hash and send it with:
@@ -24,27 +25,40 @@ const html = (code: string) => `<!doctype html><html><body style="margin:0;backg
 <p style="margin:0;color:#555;font-size:13px">Код действует 10 минут. Если вы не запрашивали код, проигнорируйте письмо.<br>Рамз 10 дақиқа амал мекунад. Агар дархост накарда бошед, номаро нодида гиред.</p>
 </td></tr></table></td></tr></table></body></html>`;
 
-let transporter: Transporter | null = null;
+interface EmailConfig { provider: "smtp" | "brevo" | "console"; source: "env" | "admin" | null; from: string; host: string; port: number; user: string; pass: string; brevoKey: string }
+
+/** Server env wins; otherwise SMTP settings saved by an administrator in the admin panel. */
+async function emailConfig(): Promise<EmailConfig> {
+  if (config.EMAIL_PROVIDER !== "console") {
+    return { provider: config.EMAIL_PROVIDER, source: "env", from: config.EMAIL_FROM, host: config.SMTP_HOST, port: config.SMTP_PORT, user: config.SMTP_USER, pass: config.SMTP_PASS, brevoKey: config.BREVO_API_KEY };
+  }
+  const [from, host, port, user, pass] = await Promise.all((["EMAIL_FROM", "SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASS"] as const).map((k) => getSetting(k)));
+  if (from.value && host.value && user.value && pass.value) {
+    return { provider: "smtp", source: "admin", from: from.value, host: host.value, port: Number(port.value) || 465, user: user.value, pass: pass.value, brevoKey: "" };
+  }
+  return { provider: "console", source: null, from: "", host: "", port: 0, user: "", pass: "", brevoKey: "" };
+}
+
+let transporter: { key: string; t: Transporter } | null = null;
 
 async function deliver(to: string, code: string) {
-  const from = config.EMAIL_FROM;
-  if (config.EMAIL_PROVIDER === "console") {
+  const cfg = await emailConfig();
+  const from = cfg.from;
+  if (cfg.provider === "console") {
     if (isProd) throw unavailable("EMAIL_NOT_CONFIGURED");
     devEmailOutbox.set(to, code);
     console.log(`\n[DEV EMAIL — not actually sent] To ${to}: Programming Academy code ${code}\n`);
     return;
   }
   if (!from) throw unavailable("EMAIL_NOT_CONFIGURED", "EMAIL_FROM is not set");
-  if (config.EMAIL_PROVIDER === "smtp") {
-    if (!config.SMTP_HOST || !config.SMTP_USER || !config.SMTP_PASS) throw unavailable("EMAIL_NOT_CONFIGURED", "SMTP settings are incomplete");
-    transporter ??= nodemailer.createTransport({
-      host: config.SMTP_HOST,
-      port: config.SMTP_PORT,
-      secure: config.SMTP_PORT === 465,
-      auth: { user: config.SMTP_USER, pass: config.SMTP_PASS },
-    });
+  if (cfg.provider === "smtp") {
+    if (!cfg.host || !cfg.user || !cfg.pass) throw unavailable("EMAIL_NOT_CONFIGURED", "SMTP settings are incomplete");
+    const key = `${cfg.host}:${cfg.port}:${cfg.user}:${cfg.pass}`;
+    if (!transporter || transporter.key !== key) {
+      transporter = { key, t: nodemailer.createTransport({ host: cfg.host, port: cfg.port, secure: cfg.port === 465, auth: { user: cfg.user, pass: cfg.pass } }) };
+    }
     try {
-      await transporter.sendMail({ from: { name: config.EMAIL_FROM_NAME, address: from }, to, subject: subject(code), text: text(code), html: html(code) });
+      await transporter.t.sendMail({ from: { name: config.EMAIL_FROM_NAME, address: from }, to, subject: subject(code), text: text(code), html: html(code) });
     } catch (e) {
       console.error("SMTP send failed", (e as Error).message);
       throw unavailable("EMAIL_SEND_FAILED", "Could not send email");
@@ -52,10 +66,10 @@ async function deliver(to: string, code: string) {
     return;
   }
   // brevo
-  if (!config.BREVO_API_KEY) throw unavailable("EMAIL_NOT_CONFIGURED", "BREVO_API_KEY is not set");
+  if (!cfg.brevoKey) throw unavailable("EMAIL_NOT_CONFIGURED", "BREVO_API_KEY is not set");
   const r = await fetch("https://api.brevo.com/v3/smtp/email", {
     method: "POST",
-    headers: { "api-key": config.BREVO_API_KEY, "Content-Type": "application/json", Accept: "application/json" },
+    headers: { "api-key": cfg.brevoKey, "Content-Type": "application/json", Accept: "application/json" },
     body: JSON.stringify({ sender: { name: config.EMAIL_FROM_NAME, email: from }, to: [{ email: to }], subject: subject(code), htmlContent: html(code), textContent: text(code) }),
   }).catch(() => null);
   if (!r || !r.ok) {
@@ -65,7 +79,7 @@ async function deliver(to: string, code: string) {
 }
 
 export const emailOtp = {
-  name: config.EMAIL_PROVIDER,
+  name: "email",
   async send(to: string) {
     const code = numericCode(6);
     await deliver(to, code);
@@ -76,8 +90,13 @@ export const emailOtp = {
   },
 };
 
-export const emailStatus = () => {
-  const p = config.EMAIL_PROVIDER;
-  const configured = p === "console" ? !isProd : p === "smtp" ? Boolean(config.EMAIL_FROM && config.SMTP_HOST && config.SMTP_USER && config.SMTP_PASS) : Boolean(config.EMAIL_FROM && config.BREVO_API_KEY);
-  return { provider: p, configured, developmentOnly: p === "console" };
+export const emailStatus = async () => {
+  const c = await emailConfig();
+  const configured = c.provider === "console" ? !isProd : c.provider === "smtp" ? Boolean(c.from && c.host && c.user && c.pass) : Boolean(c.from && c.brevoKey);
+  return { provider: c.provider, configured, developmentOnly: c.provider === "console", source: c.source, from: c.from || null };
 };
+
+/** Sends a test message to check the current email settings (admin panel). */
+export async function sendTestEmail(to: string) {
+  await deliver(to, "000000");
+}

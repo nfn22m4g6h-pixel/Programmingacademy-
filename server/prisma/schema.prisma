@@ -704,6 +704,14 @@ model AIUsage {
   @@index([userId, createdAt])
 }
 
+/** Integration settings set from the admin panel; values are AES-256-GCM encrypted. */
+model AppSetting {
+  key         String   @id
+  value       String
+  updatedById String?
+  updatedAt   DateTime @updatedAt
+}
+
 model AuditLog {
   id        String   @id @default(cuid())
   actorId   String?

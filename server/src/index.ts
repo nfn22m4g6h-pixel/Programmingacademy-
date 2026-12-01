@@ -5,9 +5,9 @@ import { smsStatus } from "./modules/auth/sms.js";
 import { aiStatus } from "./lib/ai.js";
 
 const app = createApp();
-app.listen(config.PORT, () => {
+app.listen(config.PORT, async () => {
   console.log(`PROGRAMMING ACADEMY 2.4 API on :${config.PORT} (${config.NODE_ENV})`);
-  console.log("SMS:", smsStatus(), "AI:", aiStatus());
+  console.log("SMS:", smsStatus(), "AI:", await aiStatus().catch(() => "unknown"));
 });
 
 const tick = () => runSubscriptionMaintenance().catch((e) => console.error("maintenance failed", e));

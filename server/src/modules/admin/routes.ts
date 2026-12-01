@@ -9,8 +9,9 @@ import { confirmPayment, grantSubscription, refundPayment, MONTH_DAYS } from "..
 import { providerStatuses } from "../payments/providers.js";
 import { finalizeOlympiad } from "../olympiad/routes.js";
 import { smsStatus } from "../auth/sms.js";
-import { emailStatus } from "../auth/email.js";
-import { aiStatus } from "../../lib/ai.js";
+import { emailStatus, sendTestEmail } from "../auth/email.js";
+import { aiStatus, testAiKey } from "../../lib/ai.js";
+import { setSettings } from "../../lib/settings.js";
 import { runnerHealth } from "../../lib/runner.js";
 
 export const adminRouter = Router();
@@ -132,8 +133,48 @@ adminRouter.get("/analytics", async (_req, res) => {
   });
 });
 
+// ---------- integration settings (stored encrypted; values are never returned) ----------
+adminRouter.put("/settings/ai", async (req, res) => {
+  const { apiKey } = parse(z.object({ apiKey: z.string().trim().max(300).nullable() }), req.body);
+  if (apiKey && apiKey.length < 20) throw badRequest("AI_KEY_INVALID", "This does not look like an API key");
+  await setSettings({ ANTHROPIC_API_KEY: apiKey }, req.user!.id);
+  await audit(req, apiKey ? "settings.ai_key_set" : "settings.ai_key_cleared", "AppSetting", "ANTHROPIC_API_KEY");
+  res.json(await aiStatus());
+});
+
+adminRouter.post("/settings/ai/test", async (_req, res) => {
+  res.json(await testAiKey());
+});
+
+adminRouter.put("/settings/email", async (req, res) => {
+  const b = parse(
+    z.object({
+      from: z.string().trim().toLowerCase().pipe(z.email("INVALID_EMAIL")).nullable(),
+      appPassword: z.string().max(200).optional(),
+      host: z.string().trim().max(200).optional(),
+      port: z.number().int().min(1).max(65535).optional(),
+    }),
+    req.body,
+  );
+  if (b.from === null) {
+    await setSettings({ EMAIL_FROM: null, SMTP_USER: null, SMTP_PASS: null, SMTP_HOST: null, SMTP_PORT: null }, req.user!.id);
+    await audit(req, "settings.email_cleared", "AppSetting", "EMAIL");
+    return res.json(await emailStatus());
+  }
+  const pass = b.appPassword?.replace(/\s+/g, "");
+  await setSettings({ EMAIL_FROM: b.from, SMTP_USER: b.from, SMTP_HOST: b.host || "smtp.gmail.com", SMTP_PORT: String(b.port ?? 465), ...(pass ? { SMTP_PASS: pass } : {}) }, req.user!.id);
+  await audit(req, "settings.email_set", "AppSetting", "EMAIL", { from: b.from, host: b.host || "smtp.gmail.com" });
+  res.json(await emailStatus());
+});
+
+adminRouter.post("/settings/email/test", async (req, res) => {
+  const { to } = parse(z.object({ to: z.string().trim().pipe(z.email("INVALID_EMAIL")) }), req.body);
+  await sendTestEmail(to);
+  res.json({ ok: true });
+});
+
 adminRouter.get("/system", async (_req, res) => {
-  res.json({ sms: smsStatus(), email: emailStatus(), ai: aiStatus(), runner: await runnerHealth(), payments: providerStatuses() });
+  res.json({ sms: smsStatus(), email: await emailStatus(), ai: await aiStatus(), runner: await runnerHealth(), payments: providerStatuses() });
 });
 
 // ---------- users (students / teachers) ----------

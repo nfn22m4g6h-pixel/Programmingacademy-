@@ -4,15 +4,34 @@ import { config } from "../config.js";
 import { prisma } from "./db.js";
 import { HttpError, unavailable } from "./errors.js";
 import type { PlanDef } from "./plans.js";
+import { getSetting } from "./settings.js";
 
-let client: Anthropic | null = null;
-const getClient = () => {
-  if (!config.ANTHROPIC_API_KEY) throw unavailable("AI_NOT_CONFIGURED", "AI service is awaiting configuration (ANTHROPIC_API_KEY)");
-  client ??= new Anthropic({ apiKey: config.ANTHROPIC_API_KEY });
-  return client;
+let client: { key: string; c: Anthropic } | null = null;
+const getClient = async () => {
+  const { value } = await getSetting("ANTHROPIC_API_KEY");
+  if (!value) throw unavailable("AI_NOT_CONFIGURED", "AI service is awaiting configuration (ANTHROPIC_API_KEY)");
+  if (!client || client.key !== value) client = { key: value, c: new Anthropic({ apiKey: value }) };
+  return client.c;
 };
 
-export const aiStatus = () => ({ configured: Boolean(config.ANTHROPIC_API_KEY), model: config.AI_MODEL });
+export const aiStatus = async () => {
+  const { value, source } = await getSetting("ANTHROPIC_API_KEY");
+  return { configured: Boolean(value), source, model: config.AI_MODEL };
+};
+
+/** Checks the configured key with a free metadata request (no tokens used). */
+export async function testAiKey() {
+  const c = await getClient();
+  try {
+    const m = await c.models.retrieve(config.AI_MODEL);
+    return { ok: true as const, model: m.id };
+  } catch (e) {
+    if (e instanceof Anthropic.AuthenticationError || e instanceof Anthropic.PermissionDeniedError) return { ok: false as const, error: "AI_KEY_REJECTED" };
+    if (e instanceof Anthropic.NotFoundError) return { ok: false as const, error: "AI_MODEL_UNAVAILABLE" };
+    if (e instanceof Anthropic.APIError) return { ok: false as const, error: `AI_PROVIDER_ERROR` };
+    return { ok: false as const, error: "AI_PROVIDER_UNREACHABLE" };
+  }
+}
 
 export async function aiUsageToday(userId: string) {
   const start = new Date(new Date().toISOString().slice(0, 10));
@@ -36,7 +55,7 @@ export async function askClaude(opts: {
   maxTokens?: number;
   effort?: "low" | "medium" | "high";
 }) {
-  const c = getClient();
+  const c = await getClient();
   let msg;
   try {
     const stream = c.beta.messages.stream({

@@ -36,7 +36,7 @@ const emailField = z.string().trim().toLowerCase().pipe(z.email("INVALID_EMAIL")
 
 authRouter.get("/sms-status", (_req, res) => res.json(smsStatus()));
 /** Which channels can deliver one-time codes right now (the UI offers only these). */
-authRouter.get("/otp-channels", (_req, res) => res.json({ sms: smsStatus(), email: emailStatus() }));
+authRouter.get("/otp-channels", async (_req, res) => res.json({ sms: smsStatus(), email: await emailStatus() }));
 
 authRouter.post("/otp/request", otpLimiter, async (req, res) => {
   const body = parse(z.object({ phone: phoneField, purpose, channel, email: emailField.optional() }), req.body);
