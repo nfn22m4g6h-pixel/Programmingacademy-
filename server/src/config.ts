@@ -34,6 +34,8 @@ const schema = z.object({
   DC_SECRET_KEY: z.string().optional().default(""),
   ESKHATA_MERCHANT_ID: z.string().optional().default(""),
   ESKHATA_SECRET_KEY: z.string().optional().default(""),
+  // Session cookie "Secure" flag. Defaults to on in production; set false only while the site has no HTTPS yet.
+  COOKIE_SECURE: z.enum(["true", "false"]).optional(),
   PAYMENT_SANDBOX_ENABLED: z
     .string()
     .optional()
@@ -50,9 +52,11 @@ export const config = parsed.data;
 export const isProd = config.NODE_ENV === "production";
 
 // Safety rails: development-only transports can never run in production.
-// Production needs at least one real verification channel (SMS or email); console transports stay disabled there.
+// Console transports never deliver codes in production (they refuse to send there). Without a real channel the
+// site still runs, but registration and password reset report "not configured" until SMS or email is set up.
 if (isProd && config.SMS_PROVIDER === "console" && config.EMAIL_PROVIDER === "console") {
-  console.error("No real verification channel: configure Twilio Verify (SMS_PROVIDER=twilio) or email (EMAIL_PROVIDER=smtp|brevo).");
-  process.exit(1);
+  console.warn("WARNING: no verification channel configured (SMS_PROVIDER=twilio or EMAIL_PROVIDER=smtp|brevo): registration is disabled until one is set.");
 }
+export const cookieSecure = config.COOKIE_SECURE ? config.COOKIE_SECURE === "true" : isProd;
+if (isProd && !cookieSecure) console.warn("WARNING: COOKIE_SECURE=false — use only until HTTPS is configured.");
 export const paymentSandboxEnabled = !isProd && config.PAYMENT_SANDBOX_ENABLED;

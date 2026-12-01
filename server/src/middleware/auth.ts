@@ -3,7 +3,7 @@ import type { RoleKey } from "@prisma/client";
 import { prisma } from "../lib/db.js";
 import { randomToken, sha256 } from "../lib/crypto.js";
 import { forbidden, unauthorized } from "../lib/errors.js";
-import { isProd } from "../config.js";
+import { cookieSecure } from "../config.js";
 
 export const SESSION_COOKIE = "pa_session";
 const SESSION_TTL_MS = 1000 * 60 * 60 * 24 * 14;
@@ -30,7 +30,7 @@ export async function createSession(req: Request, res: Response, userId: string)
   });
   res.cookie(SESSION_COOKIE, token, {
     httpOnly: true,
-    secure: isProd,
+    secure: cookieSecure,
     sameSite: "lax",
     maxAge: SESSION_TTL_MS,
     path: "/",

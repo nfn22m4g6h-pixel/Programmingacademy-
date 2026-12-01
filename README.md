@@ -14,6 +14,10 @@ olympiads, verifiable PDF certificates and paid subscriptions in TJS.
 | Code runner (`runner/`) | Separate service; one Docker container per run (no network, read-only, non-root, resource limits) |
 | AI | Anthropic Claude API (official SDK), plan-based daily limits, token usage recorded per call |
 
+## Install on a server
+
+On a fresh Ubuntu 24.04 server: `bash scripts/install.sh` (see `docs/DEPLOYMENT.md`).
+
 ## Quick start (development)
 
 ```bash
@@ -31,7 +35,7 @@ teacher `+992 90 000 00 02` / `Teacher12345`. Promo code `WELCOME20`.
 
 With `SMS_PROVIDER=console` / `EMAIL_PROVIDER=console` (development only) the OTP is a real one-time code but it
 is written to the server log instead of being sent. Codes can go by SMS (Twilio Verify) or email (SMTP or Brevo);
-production refuses to start unless at least one real channel is configured.
+in production, registration stays disabled until a real channel is configured.
 
 ## Tests
 

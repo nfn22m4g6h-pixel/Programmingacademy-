@@ -1,5 +1,23 @@
 # Deployment
 
+## Quick install on one server (pilot)
+
+On a fresh Ubuntu 24.04 server (e.g. a 2 GB DigitalOcean droplet), as root:
+
+```bash
+git clone <repo-url> /opt/pa && bash /opt/pa/scripts/install.sh
+```
+
+The installer installs Docker, adds swap, opens the firewall (SSH/HTTP/HTTPS), generates all secrets into
+`/opt/pa/.env` (mode 600, kept on re-runs), asks for the admin phone/password and optionally Gmail for sign-up
+codes, builds and starts the stack on port 80, and loads the courses. It prints the site URL at the end.
+For a private repository, clone with a read-only token: `git clone https://<token>@github.com/<owner>/<repo>.git`.
+
+Without a domain the site runs over plain HTTP, so the installer sets `COOKIE_SECURE=false`. After adding a
+domain and HTTPS, set `COOKIE_SECURE=true` in `.env` and re-run the installer. Without an SMS or email channel
+the site runs but registration reports "not configured"; add Gmail to `.env` and re-run to enable it.
+On one server the code runner shares the host with the API; move it to its own server before a large launch.
+
 ## Topology
 
 ```
